@@ -1,6 +1,6 @@
 # Phase 5 — Field-ready
 
-**Status:** ⬜ Planned
+**Status:** 🟨 TLS + password done; buffering, OTA, sleep need hardware
 
 ## Goal
 

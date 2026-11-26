@@ -1,6 +1,8 @@
 # Hardware
 
-- `02-wiring.png` — ESP32 ↔ ADXL345 breadboard wiring (Phase 2)
-- `pcb/` — KiCad project (Phase 6)
+| File | What | Status |
+|------|------|--------|
+| `02-wiring.png` | ESP32 ↔ ADXL345 breadboard wiring over SPI (Phase 2) | ⬜ with the hardware |
+| `pcb/` | KiCad project (Phase 6) | ⬜ Planned |
 
 Parts list: [BOM.md](../BOM.md)

@@ -9,6 +9,13 @@ The PCB is **designed** in KiCad to a manufacturable standard; the physical boar
 perfboard** from the same schematic. Ordering a fabricated PCB is optional and not planned (shipping and
 import costs outweigh the benefit for a single prototype).
 
+## Power (open question)
+
+Today the fan runs from a 12 V adapter through an LM2596 module and the ESP32 from USB. One option for
+the board: a 12 V input and my own MC34063 buck converter (designed and measured in
+[watt-bench](https://github.com/aemresrbyk/watt-bench), Phase 2) making 5 V for the ESP32, so one
+adapter powers everything. Decide after watt-bench has measured that converter.
+
 ## Steps
 
 ### 18. Design in KiCad

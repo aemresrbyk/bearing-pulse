@@ -44,11 +44,19 @@ Full walkthrough of every phase (what, why, which file): [docs/HOW-IT-WORKS.md](
 bearing-pulse/
 ├── README.md        ← you are here
 ├── BOM.md           ← bill of materials, prices, where to buy
-├── docs/            ← one build guide per phase
-├── src/bearing.py   ← Phase 1 code: loading, fault frequencies, envelope, features
+├── docs/            ← one build guide per phase + HOW-IT-WORKS.md
+├── src/
+│   ├── bearing.py   ← Phase 1: loading, fault frequencies, envelope, features
+│   ├── edge.py      ← Phases 3–4: ADXL345 model, edge features (Python reference)
+│   └── train_edge.py← trains the small Random Forest and exports it to C
 ├── notebooks/       ← Phase 1 Jupyter notebooks (use src/bearing.py)
-├── firmware/        ← ESP32 code, one folder per phase
-├── hardware/        ← wiring diagrams, KiCad files
+├── firmware/        ← lib/bearing_edge: features + model in C; main sketch comes with the hardware
+├── sim/             ← node simulator: CWRU data over MQTT in the ESP32's message format
+├── bridge/          ← MQTT → InfluxDB
+├── grafana/         ← dashboard + "Bearing fault" alert
+├── scripts/, services/ ← TLS certs, local stack start/stop, Mosquitto config
+├── tests/           ← C features/model == Python
+├── hardware/        ← wiring diagram (Phase 2) and KiCad files (Phase 6), when they exist
 ├── data/            ← dataset download notes (raw data is not committed)
 └── images/          ← photos, plots, GIFs used in the docs
 ```
@@ -103,7 +111,31 @@ Dashboard and the "Bearing fault" alert: http://localhost:3000 · `scripts/stack
 | Train 0.007" → test 0.021" defects | 59.3 % | **97.7 %** |
 | Leave-one-severity-out, mean of 3 folds | 57.5 % | **75.5 %** |
 
+| All 17 features: every inner-race fault becomes "ball" | Envelope features only |
+|---|---|
+| ![train 0.007" test 0.021", all features](images/01-fault-size-shift-cm.png) | ![train 0.007" test 0.021", envelope features](images/01-env-features-021-cm.png) |
+
 **What I learned:** with all features the model learned the spectral *fingerprint* of one defect size and fell to 59.3 % on a bigger defect. Keeping only the envelope amplitudes at the bearing fault frequencies (BPFO, BPFI, 2×BSF), which depend on geometry and shaft speed but not on defect size, brought it to 97.7 %. The feature set was chosen by leave-one-severity-out cross-validation, not by the test score.
+
+### Phases 2–4 — the same idea on a slow sensor ([full walkthrough](docs/HOW-IT-WORKS.md#2-phases-2-4-adapting-to-a-real-sensor))
+
+**The catch:** the ADXL345 samples at most 3200 Hz, so it can't see anything above 1600 Hz (Nyquist).
+Phase 1's envelope analysis lives in the 2–5 kHz resonance band, so **it cannot run on this sensor**.
+The edge model uses cheap features instead (RMS, peak, crest factor, kurtosis, 8 FFT band energies
+up to 1600 Hz), computed in C on the ESP32.
+
+**How it was tested without hardware:** CWRU recordings passed through a model of the ADXL345
+(anti-aliased resampling to 3200 Hz, ±16 g clipping, 3.9 mg steps), then leave-one-load-out
+cross-validation:
+
+| Load left out | 0 HP | 1 HP | 2 HP | 3 HP | **Mean** |
+|---|---|---|---|---|---|
+| Accuracy | 75.9 % | 75.8 % | 100 % | 81.6 % | **83.3 %** |
+
+Lower than Phase 1 on purpose: this is what the cheaper sensor costs. On my own rig the "fault" will
+be an imbalanced fan, a low-frequency signature (once per revolution) that the ADXL345 sees well;
+real bearing-defect detection on the device would need a faster sensor (an analog MEMS accelerometer
+with an external ADC). These numbers are simulated until Phase 3's own dataset replaces them.
 
 ### Limitations
 
@@ -117,7 +149,9 @@ Two data traps worth knowing: the CWRU **normal recordings are 48 kHz** while th
 
 ## Author
 
-**Ali Emre Sarıbıyık** — Electrical & Electronics Engineer. Signal processing, applied ML, embedded systems.
+**Ali Emre Sarıbıyık**: final-year Electrical & Electronics Engineering student. Signal processing, applied ML, embedded systems.
+
+Related: [watt-bench](https://github.com/aemresrbyk/watt-bench), an automated bench that measures regulator efficiency (same build-log style, same ESP32).
 
 ## License
 

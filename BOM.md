@@ -38,4 +38,5 @@ Nothing to buy. Any laptop with Python 3.10+ is enough (no GPU needed).
 
 ## What I already had
 
-_List here what was already on the bench before starting._
+Breadboard, jumper wires (M-M, F-F, M-F), USB-C to micro-USB data cable, wire stripper / cutter,
+multimeter. Marked "Already had" in the tables above.

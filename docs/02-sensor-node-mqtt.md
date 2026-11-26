@@ -1,6 +1,6 @@
 # Phase 2 — Sensor node + MQTT
 
-**Status:** ⬜ Planned · **Hardware:** ESP32, ADXL345, fan/motor, breadboard
+**Status:** 🟨 Software done with a simulated node; hardware pending · **Hardware:** ESP32, ADXL345, fan/motor, breadboard
 
 ## Goal
 
