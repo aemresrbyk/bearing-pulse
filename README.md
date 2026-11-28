@@ -1,98 +1,57 @@
 # Bearing Pulse
 
-**End-to-end vibration fault detection — from a public dataset to my own sensor node, edge ML and a custom board.**
+[![tests](https://github.com/aemresrbyk/bearing-pulse/actions/workflows/test.yml/badge.svg)](https://github.com/aemresrbyk/bearing-pulse/actions/workflows/test.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
+![ESP32](https://img.shields.io/badge/target-ESP32-e7352c)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-A small, at-home version of an industrial predictive maintenance system (the kind used to monitor wind turbines and other rotating machines). Every phase is documented as a step-by-step build log, including what went wrong.
+**End-to-end vibration fault detection: from a public bearing dataset to my own sensor node, on-device ML and a custom board.**
 
-> 🚧 Work in progress. Phase 1 is done; hardware phases are published as they are finished.
+A small, at-home version of an industrial predictive maintenance system (the kind used on wind turbines and other rotating machines). Every phase is written up as a build log, including what went wrong and where the model fails.
+
+![Grafana dashboard: the device's prediction, its confidence, prediction vs ground truth, raw vibration and features](images/02-grafana.png)
+<sub>Live dashboard. The simulated node replays CWRU recordings through an ADXL345 model (normal → inner → ball → outer); the C model running on the "device" agrees with the ground truth.</sub>
+
+> **Status:** Phase 1 done. Phases 2–5 software done and tested with a simulated node; the hardware (ESP32, ADXL345, fan) is ordered and on its way.
 
 ---
 
-## Why
+## How it works
 
-Rotating machines fail slowly: bearings wear, rotors go out of balance. Vibration shows this long before a breakdown. This project walks the full chain an industrial monitoring system needs:
+```mermaid
+flowchart LR
+    subgraph node["Sensor node · ESP32"]
+        direction TB
+        S["ADXL345<br/>3200 Hz, ±16 g"] -->|SPI| F["Features in C<br/>RMS, kurtosis, 8 FFT bands"]
+        F --> M["Random Forest in C<br/>10 trees, 14.5 kB"]
+    end
+    SIM["Simulator<br/>CWRU recordings"] -.->|same messages| B
+    M -->|"MQTT · TLS + password"| B[("Mosquitto")]
+    B --> BR["Bridge<br/>Python"] --> DB[("InfluxDB 3")] --> G["Grafana<br/>dashboard + alert"]
+```
 
-**sensor → microcontroller → network → database → dashboard → ML model → alarm**
+Rotating machines fail slowly: bearings wear, rotors go out of balance. Vibration shows this long before a breakdown. The project walks the whole chain a monitoring system needs (**sensor → microcontroller → network → database → dashboard → model → alarm**) and asks the question most demos skip: **when does the model get it wrong?**
 
-…and also asks the question most demos skip: **when does the model get it wrong?**
+Full walkthrough of every part (what, why, which file): [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
 
 ## Phases
 
 | # | Phase | What it covers | Status |
 |---|-------|----------------|--------|
-| 1 | [ML on CWRU bearing data](docs/01-ml-on-cwru-data.md) | FFT, envelope spectrum, features, Random Forest, failure under load change | ✅ Done |
-| 2 | [Sensor node + MQTT](docs/02-sensor-node-mqtt.md) | ESP32 + ADXL345, MQTT, InfluxDB, Grafana live dashboard | 🟨 Software done with a simulated node; hardware pending |
-| 3 | [Edge features](docs/03-edge-features.md) | RMS / kurtosis / FFT bands computed on the ESP32, own labeled dataset | 🟨 Features in C, tested against NumPy; own dataset needs hardware |
-| 4 | [TinyML on ESP32](docs/04-tinyml-on-esp32.md) | Model running on the device, alarm in Grafana, robustness test | 🟨 Model in C + Grafana alert done; on-device run needs hardware |
-| 5 | [Field-ready](docs/05-field-ready.md) | Offline buffering, OTA updates, deep sleep, TLS | 🟨 TLS + password done; buffering, OTA, sleep need hardware |
+| 1 | [ML on CWRU bearing data](docs/01-ml-on-cwru-data.md) | FFT, envelope spectrum, features, Random Forest, failure under load and defect-size change | ✅ Done |
+| 2 | [Sensor node + MQTT](docs/02-sensor-node-mqtt.md) | ESP32 + ADXL345 over SPI, MQTT, InfluxDB, Grafana | 🟨 Software + wiring done, hardware pending |
+| 3 | [Edge features](docs/03-edge-features.md) | Features computed on the ESP32 in C, own labelled dataset | 🟨 C features tested against NumPy; own dataset needs hardware |
+| 4 | [TinyML on ESP32](docs/04-tinyml-on-esp32.md) | Model on the device, Grafana alarm, robustness test | 🟨 C model + alert done; on-device run needs hardware |
+| 5 | [Field-ready](docs/05-field-ready.md) | TLS, offline buffering, OTA updates, deep sleep | 🟨 TLS + password done; the rest needs hardware |
 | 6 | [Custom board](docs/06-custom-pcb.md) | PCB designed in KiCad (order-ready), built by hand on perfboard | ⬜ Planned |
-
-Status: ⬜ Planned · 🟨 In progress · ✅ Done
-
-Full walkthrough of every phase (what, why, which file): [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
-
-### Next steps (hardware ordered, not yet arrived)
-
-- [ ] Wiring diagram and pin choice: ESP32 ↔ ADXL345 over SPI (I²C is borderline at 3200 Hz)
-- [ ] ESP32 firmware: ADXL345 over SPI, Wi-Fi + TLS MQTT, on-device features and prediction with `bearing_edge`, offline buffering (step 15), OTA (step 16); compiled and checked before the board arrives
-- [ ] Scripts to record labelled data (normal / imbalance) and retrain on it (steps 11–12), tested with the simulator
-- [ ] KiCad schematic and layout (Phase 6) once the pins are fixed
-
-## Repository layout
-
-```
-bearing-pulse/
-├── README.md        ← you are here
-├── BOM.md           ← bill of materials, prices, where to buy
-├── docs/            ← one build guide per phase
-├── src/bearing.py   ← Phase 1 code: loading, fault frequencies, envelope, features
-├── notebooks/       ← Phase 1 Jupyter notebooks (use src/bearing.py)
-├── firmware/        ← ESP32 code, one folder per phase
-├── hardware/        ← wiring diagrams, KiCad files
-├── data/            ← dataset download notes (raw data is not committed)
-└── images/          ← photos, plots, GIFs used in the docs
-```
-
-## Hardware (short version)
-
-ESP32 DevKit · ADXL345 accelerometer · small 12 V fan or DC motor · breadboard and jumpers.
-Full list with prices: [BOM.md](BOM.md)
-
-## Quick start (Phase 1)
-
-```bash
-git clone https://github.com/aemresrbyk/bearing-pulse.git
-cd bearing-pulse
-python3.12 -m venv .venv          # 3.10–3.12; newest Python may lack scipy wheels
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python src/bearing.py            # self-check, prints "ok"
-jupyter notebook notebooks/
-```
-
-Dataset download steps: [data/README.md](data/README.md)
-
-## Quick start (Phases 2–5, no hardware needed)
-
-A simulator plays CWRU recordings over MQTT in the same message format the ESP32 will use.
-
-```bash
-brew install mosquitto influxdb grafana
-scripts/make_certs.sh                                   # TLS certs + MQTT password (.local/, .env)
-scripts/stack.sh start                                  # Mosquitto, InfluxDB 3, Grafana, MQTT->Influx bridge
-python sim/node_sim.py --mode model --cycle --tls       # normal → inner → ball → outer, 20 s each
-python tests/test_edge.py                               # C features/model == Python, prints "ok"
-```
-
-Dashboard and the "Bearing fault" alert: http://localhost:3000 · `scripts/stack.sh stop` to shut down.
 
 ## Results
 
-### Phase 1 — CWRU bearing data ([full write-up](docs/01-ml-on-cwru-data.md))
+### Phase 1: CWRU bearing data ([write-up](docs/01-ml-on-cwru-data.md))
 
-**How:** drive-end vibration, 12 kHz → 2048-sample windows → features → Random Forest. Train/test split by time inside each recording, so neighbouring windows never leak into the test set.
+Drive-end vibration at 12 kHz → 2048-sample windows → features → Random Forest. Train/test split by time inside each recording, so neighbouring windows never leak into the test set.
 
-**Why envelope analysis:** a bearing defect makes a short impact every time a ball passes it. The impacts ring the housing at kHz resonances, so a plain FFT hides the fault frequency. Band-pass (2–5 kHz) → Hilbert envelope → FFT recovers the impact rate, which matches the frequency computed from bearing geometry:
+A bearing defect makes a short impact every time a ball passes it. The impacts ring the housing at kHz resonances, so a plain FFT hides the fault frequency. Band-pass (2–5 kHz) → Hilbert envelope → FFT recovers the impact rate, which matches the frequency computed from bearing geometry:
 
 ![envelope spectrum](images/01-envelope-spectrum.png)
 
@@ -105,19 +64,104 @@ Dashboard and the "Bearing fault" alert: http://localhost:3000 · `scripts/stack
 
 **What I learned:** with all features the model learned the spectral *fingerprint* of one defect size and fell to 59.3 % on a bigger defect. Keeping only the envelope amplitudes at the bearing fault frequencies (BPFO, BPFI, 2×BSF), which depend on geometry and shaft speed but not on defect size, brought it to 97.7 %. The feature set was chosen by leave-one-severity-out cross-validation, not by the test score.
 
+### Phases 2–4: the same job on a cheap sensor
+
+The ADXL345 samples at most 3200 Hz, so it sees nothing above 1600 Hz and the 2–5 kHz envelope band from Phase 1 is out of reach. The edge model therefore uses 12 cheap features (RMS, peak, crest factor, kurtosis, 8 × 200 Hz band-energy shares), trained on CWRU recordings converted to what an ADXL345 would measure (resampled to 3200 Hz, clipped to ±16 g, quantised to 3.9 mg).
+
+| | |
+|---|---|
+| Leave-one-load-out accuracy (0 / 1 / 2 / 3 HP held out) | 75.9 / 75.8 / 100 / 81.6 %, **mean 83.3 %** |
+| Model on the device | 10 trees, depth ≤ 6, exported to **14.5 kB of plain C** by my own 40-line exporter |
+| C features vs NumPy | max relative error **2 × 10⁻⁵** (float rounding in kurtosis) |
+| C model vs scikit-learn | probabilities equal to **< 10⁻⁷**, labels 100 % identical |
+| Alert | fires when > 50 % of a node's windows in the last minute are faults, for 30 s |
+
+The drop from 100 % to 83 % is the price of the sensor's bandwidth, not a bug; the Phase 4 robustness test on the real fan will show how much of it survives outside the lab.
+
 ### Limitations
 
 - **0.014" defects stay hard (~37 % for every feature set).** In these recordings the outer race fault shows no dominant BPFO peak and the ball fault no clear 2×BSF peak; Smith & Randall's CWRU benchmark (2015) also flags several as not clearly diagnosable. No model can learn a signature that isn't in the signal.
 - **Ball faults are the weakest class:** a spinning ball only sometimes hits the defect against a race, so its envelope peak is weak.
-- **Confidence is the warning sign:** with all features, no wrong prediction on 0.021" had confidence above 0.5 (vs 0.98 in-distribution). Under load change, confidence dropped 0.98 → 0.84 before any error. A deployed system should report confidence and flag low-confidence windows.
+- **Confidence is the warning sign:** with all features, no wrong prediction on 0.021" had confidence above 0.5 (vs 0.98 in-distribution). Under load change, confidence dropped 0.98 → 0.84 before any error. That is why the device sends its confidence with every prediction.
 - **One rig, seeded faults:** CWRU faults were made by electro-discharge machining on one test rig. Real machines add noise, varying speed and gradual wear, so 100 % here is not a field accuracy.
-- **Next steps:** measure the same pipeline on my own sensor data (Phase 2–4), where the "fault" is a real imbalance on a fan.
 
 Two data traps worth knowing: the CWRU **normal recordings are 48 kHz** while the fault recordings are 12 kHz (verified from matching spectral peaks), and **`99.mat` also contains file 98's signal keys**.
 
+## Hardware
+
+![Wiring: ESP32 DevKit to GY-291 ADXL345 over SPI, and the fan's separate 12 V supply through an LM2596 buck regulator](hardware/02-wiring.svg)
+
+| ADXL345 (GY-291) | ESP32 | Signal |
+|---|---|---|
+| VCC | 3V3 | 3.3 V |
+| GND | GND | ground |
+| SCL | GPIO18 | SPI clock (VSPI SCK) |
+| SDA | GPIO23 | data to sensor (VSPI MOSI) |
+| SDO | GPIO19 | data from sensor (VSPI MISO) |
+| CS | GPIO5 | chip select (VSPI CS) |
+| INT1 | GPIO4 | data-ready / FIFO interrupt |
+
+ESP32 DevKit · ADXL345 · 80 mm 12 V fan · LM2596 buck regulator · 12 V adapter. Full list with prices: [BOM.md](BOM.md)
+
+## Quick start
+
+**Phase 1** (Python 3.10–3.12; the newest Python may lack scipy wheels):
+
+```bash
+git clone https://github.com/aemresrbyk/bearing-pulse.git
+cd bearing-pulse
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python src/bearing.py            # self-check, prints "ok"
+jupyter notebook notebooks/
+```
+
+The dataset is not in the repo: [download steps](data/README.md).
+
+**Phases 2–5, no hardware needed.** A simulator replays CWRU recordings over MQTT in the exact message format the ESP32 will use.
+
+```bash
+brew install mosquitto influxdb grafana
+scripts/make_certs.sh                                   # TLS certs + MQTT password (.local/, .env)
+scripts/stack.sh start                                  # Mosquitto, InfluxDB 3, Grafana, MQTT→Influx bridge
+python sim/node_sim.py --mode model --cycle --tls       # normal → inner → ball → outer, 20 s each
+python src/train_edge.py && python tests/test_edge.py   # retrain, then check C == Python, prints "ok"
+```
+
+Dashboard and the "Bearing fault" alert: http://localhost:3000 · `scripts/stack.sh stop` to shut down.
+
+## Repository layout
+
+```
+bearing-pulse/
+├── src/
+│   ├── bearing.py         Phase 1: loading, fault frequencies, envelope, features
+│   ├── edge.py            ADXL345 model, edge features, ctypes wrapper for the C library
+│   └── train_edge.py      trains the edge model, exports it to C
+├── notebooks/             Phase 1 analysis, one notebook per step
+├── firmware/
+│   └── lib/bearing_edge/  C99 features + generated Random Forest (runs on the ESP32)
+├── tests/test_edge.py     C features and model == Python reference
+├── sim/node_sim.py        simulated sensor node (stands in for the ESP32)
+├── bridge/                MQTT → InfluxDB bridge
+├── grafana/               dashboard and alert rule, loaded from files
+├── services/, scripts/    Mosquitto config, TLS setup, start/stop script
+├── hardware/              wiring diagram, KiCad project (Phase 6)
+├── docs/                  one build log per phase + HOW-IT-WORKS
+├── data/                  download notes (raw data is not committed)
+└── images/                plots and screenshots used in the docs
+```
+
+## Next steps (hardware on its way)
+
+- [x] Wiring diagram and SPI pin choice
+- [ ] ESP32 firmware: ADXL345 over SPI, Wi-Fi + TLS MQTT, `bearing_edge` on the device, offline buffering, OTA; compiled before the board arrives
+- [ ] Scripts to record labelled data (normal / imbalance) and retrain on it, tested with the simulator
+- [ ] KiCad schematic and layout (Phase 6)
+
 ## Author
 
-**Ali Emre Sarıbıyık** — Electrical & Electronics Engineer. Signal processing, applied ML, embedded systems.
+**Ali Emre Sarıbıyık**, Electrical & Electronics Engineer. Signal processing, applied ML, embedded systems.
 
 ## License
 

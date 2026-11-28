@@ -8,12 +8,12 @@ before. Interview-style questions and answers are at the end.
 
 ## 0. The big picture
 
-```
- Bearing vibrates ──► accelerometer (ADXL345) ──► ESP32 ──MQTT──► Mosquitto ──► bridge ──► InfluxDB ──► Grafana
-                       3200 samples per second      │               (post       (translator) (time-series  (charts +
-                                                    │                office)                  database)     alert)
-                                         extract features + model
-                                         "normal / inner / ball / outer"
+```mermaid
+flowchart LR
+    A["Bearing<br/>vibrates"] --> S["ADXL345<br/>accelerometer<br/>3200 samples/s"]
+    S -->|SPI| E["ESP32<br/>features + model:<br/>normal / inner / ball / outer"]
+    E -->|"MQTT<br/>(TLS)"| B[("Mosquitto<br/>post office")]
+    B --> BR["Bridge<br/>translator"] --> DB[("InfluxDB<br/>time-series database")] --> G["Grafana<br/>charts + alert"]
 ```
 
 - **Bearing:** the ball bearing that carries a rotating shaft. When it fails the machine stops, so

@@ -1,0 +1,37 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install numpy scipy scikit-learn matplotlib
+
+      # CWRU recordings are not in the repo; cache them so the site is hit only once
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: cwru-v1
+      - name: Download CWRU data
+        run: |
+          mkdir -p data/raw && cd data/raw
+          for n in 97 98 99 100 105 106 107 108 118 119 120 121 130 131 132 133 169 185 197 209 222 234; do
+            [ -f $n.mat ] || curl -fsSLO https://engineering.case.edu/sites/default/files/$n.mat
+          done
+
+      - name: Firmware C compiles cleanly (C99, warnings are errors)
+        run: cc -std=c99 -Wall -Wextra -Werror -fsyntax-only firmware/lib/bearing_edge/*.c
+      - name: Phase 1 self-check
+        run: python src/bearing.py
+      - name: Train edge model and export model.c
+        run: python src/train_edge.py
+      - name: C features and model match Python
+        run: python tests/test_edge.py

@@ -95,5 +95,6 @@ if __name__ == "__main__":
     y = np.concatenate([d[1] for d in data.values()])
     clf = RandomForestClassifier(N_TREES, max_depth=MAX_DEPTH, random_state=0).fit(X, y)
     export(clf)
+    (edge.ROOT / ".local").mkdir(exist_ok=True)    # fresh clone (e.g. CI) has no .local/ yet
     np.savez(edge.ROOT / ".local" / "edge_testset.npz", X=X, y=y, proba=clf.predict_proba(X))
     print(f"wrote {OUT.relative_to(edge.ROOT)} ({OUT.stat().st_size / 1024:.1f} kB of C)")

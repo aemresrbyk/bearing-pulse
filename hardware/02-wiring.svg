@@ -1,0 +1,104 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 815' width='900' height='815'>
+<defs><marker id='a' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0,0 L10,5 L0,10 z' fill='#cf222e'/></marker></defs>
+<rect width='900' height='815' fill='#ffffff'/>
+<text x='30' y='42' font-family='Helvetica,Arial,sans-serif' font-size='22' font-weight='700' fill='#1f2328'>Bearing Pulse — sensor node wiring (SPI)</text>
+<text x='30' y='66' font-family='Helvetica,Arial,sans-serif' font-size='13' fill='#59636e'>ESP32 DevKit V1 (30-pin) · GY-291 ADXL345 · VSPI bus, SPI mode 3, ≤ 5 MHz</text>
+<rect x='70' y='86' width='190' height='432' rx='10' fill='#1b4f8a'/>
+<rect x='95' y='210' width='90' height='110' rx='4' fill='#c9d1d9' stroke='#8c959f'/>
+<text x='140' y='270' font-family='Helvetica,Arial,sans-serif' font-size='13' font-weight='700' fill='#1f2328' text-anchor='middle'>ESP32</text>
+<text x='140' y='286' font-family='Helvetica,Arial,sans-serif' font-size='10' fill='#1f2328' text-anchor='middle'>WROOM-32</text>
+<rect x='118' y='504' width='44' height='22' rx='3' fill='#8c959f'/>
+<text x='140' y='540' font-family='Helvetica,Arial,sans-serif' font-size='11' fill='#ffffff' text-anchor='middle'>micro-USB</text>
+<circle cx='250' cy='120' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='124' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>D23</text>
+<circle cx='250' cy='146' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='150' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>D22</text>
+<circle cx='250' cy='172' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='176' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>TX0</text>
+<circle cx='250' cy='198' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='202' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>RX0</text>
+<circle cx='250' cy='224' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='228' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>D21</text>
+<circle cx='250' cy='250' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='254' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>D19</text>
+<circle cx='250' cy='276' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='280' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>D18</text>
+<circle cx='250' cy='302' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='306' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>D5</text>
+<circle cx='250' cy='328' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='332' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>TX2</text>
+<circle cx='250' cy='354' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='358' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>RX2</text>
+<circle cx='250' cy='380' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='384' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>D4</text>
+<circle cx='250' cy='406' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='410' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>D2</text>
+<circle cx='250' cy='432' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='436' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>D15</text>
+<circle cx='250' cy='458' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='462' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>GND</text>
+<circle cx='250' cy='484' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='236' y='488' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff' text-anchor='end'>3V3</text>
+<rect x='690' y='150' width='150' height='290' rx='8' fill='#6f42c1'/>
+<rect x='760' y='260' width='44' height='44' rx='3' fill='#24292f'/>
+<text x='782' y='330' font-family='Helvetica,Arial,sans-serif' font-size='13' font-weight='700' fill='#ffffff' text-anchor='middle'>ADXL345</text>
+<text x='782' y='346' font-family='Helvetica,Arial,sans-serif' font-size='10' fill='#ffffff' text-anchor='middle'>GY-291</text>
+<circle cx='690' cy='190' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='704' y='194' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff'>SCL</text>
+<circle cx='690' cy='220' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='704' y='224' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff'>SDA</text>
+<circle cx='690' cy='250' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='704' y='254' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff'>SDO</text>
+<circle cx='690' cy='280' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='704' y='284' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff'>INT2</text>
+<circle cx='690' cy='310' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='704' y='314' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff'>INT1</text>
+<circle cx='690' cy='340' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='704' y='344' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff'>CS</text>
+<circle cx='690' cy='370' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='704' y='374' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff'>VCC</text>
+<circle cx='690' cy='400' r='6' fill='#e3b341' stroke='#7d4e00'/>
+<text x='704' y='404' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#ffffff'>GND</text>
+<path d='M256,120 H430 V220 H684' fill='none' stroke='#ffffff' stroke-width='8' stroke-linejoin='round'/>
+<path d='M256,120 H430 V220 H684' fill='none' stroke='#0969da' stroke-width='3.5' stroke-linejoin='round'/>
+<text x='264' y='115' font-family='Helvetica,Arial,sans-serif' font-size='10.5' font-weight='700' fill='#0969da'>MOSI</text>
+<path d='M256,250 H470 V250 H684' fill='none' stroke='#ffffff' stroke-width='8' stroke-linejoin='round'/>
+<path d='M256,250 H470 V250 H684' fill='none' stroke='#1a7f37' stroke-width='3.5' stroke-linejoin='round'/>
+<text x='264' y='245' font-family='Helvetica,Arial,sans-serif' font-size='10.5' font-weight='700' fill='#1a7f37'>MISO</text>
+<path d='M256,276 H390 V190 H684' fill='none' stroke='#ffffff' stroke-width='8' stroke-linejoin='round'/>
+<path d='M256,276 H390 V190 H684' fill='none' stroke='#d4a72c' stroke-width='3.5' stroke-linejoin='round'/>
+<text x='264' y='271' font-family='Helvetica,Arial,sans-serif' font-size='10.5' font-weight='700' fill='#d4a72c'>SCK</text>
+<path d='M256,302 H510 V340 H684' fill='none' stroke='#ffffff' stroke-width='8' stroke-linejoin='round'/>
+<path d='M256,302 H510 V340 H684' fill='none' stroke='#e16f24' stroke-width='3.5' stroke-linejoin='round'/>
+<text x='264' y='297' font-family='Helvetica,Arial,sans-serif' font-size='10.5' font-weight='700' fill='#e16f24'>CS</text>
+<path d='M256,380 H550 V310 H684' fill='none' stroke='#ffffff' stroke-width='8' stroke-linejoin='round'/>
+<path d='M256,380 H550 V310 H684' fill='none' stroke='#8250df' stroke-width='3.5' stroke-linejoin='round'/>
+<text x='264' y='375' font-family='Helvetica,Arial,sans-serif' font-size='10.5' font-weight='700' fill='#8250df'>data ready</text>
+<path d='M256,458 H630 V400 H684' fill='none' stroke='#ffffff' stroke-width='8' stroke-linejoin='round'/>
+<path d='M256,458 H630 V400 H684' fill='none' stroke='#24292f' stroke-width='3.5' stroke-linejoin='round'/>
+<text x='264' y='453' font-family='Helvetica,Arial,sans-serif' font-size='10.5' font-weight='700' fill='#24292f'>GND</text>
+<path d='M256,484 H590 V370 H684' fill='none' stroke='#ffffff' stroke-width='8' stroke-linejoin='round'/>
+<path d='M256,484 H590 V370 H684' fill='none' stroke='#cf222e' stroke-width='3.5' stroke-linejoin='round'/>
+<text x='264' y='479' font-family='Helvetica,Arial,sans-serif' font-size='10.5' font-weight='700' fill='#cf222e'>3.3 V</text>
+<text x='30' y='548' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#59636e'>• INT2 not connected. CS LOW selects SPI on the GY-291 (it idles in I²C mode).</text>
+<text x='30' y='567' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#59636e'>• Why SPI: 3200 samples/s × 3 axes is borderline for 400 kHz I²C; SPI runs at 5 MHz (datasheet needs ≥ 2 MHz for 3200 Hz).</text>
+<text x='30' y='586' font-family='Helvetica,Arial,sans-serif' font-size='12' fill='#59636e'>• GPIO5 is a boot strapping pin; CS idles HIGH, which is the safe boot level.</text>
+<line x1='30' y1='615' x2='870' y2='615' stroke='#d0d7de'/>
+<text x='30' y='645' font-family='Helvetica,Arial,sans-serif' font-size='15' font-weight='700' fill='#1f2328'>Power — the fan has its own supply, not shared with the ESP32</text>
+<rect x='30' y='667' width='180' height='62' rx='8' fill='#f6f8fa' stroke='#57606a' stroke-width='1.5'/>
+<text x='120' y='694' font-family='Helvetica,Arial,sans-serif' font-size='14' font-weight='700' fill='#1f2328' text-anchor='middle'>12 V adapter</text>
+<text x='120' y='713' font-family='Helvetica,Arial,sans-serif' font-size='11' fill='#59636e' text-anchor='middle'>2 A, plug cut off</text>
+<rect x='240' y='667' width='180' height='62' rx='8' fill='#f6f8fa' stroke='#57606a' stroke-width='1.5'/>
+<text x='330' y='694' font-family='Helvetica,Arial,sans-serif' font-size='14' font-weight='700' fill='#1f2328' text-anchor='middle'>LM2596 buck</text>
+<text x='330' y='713' font-family='Helvetica,Arial,sans-serif' font-size='11' fill='#59636e' text-anchor='middle'>set 6–12 V = fan speed</text>
+<rect x='450' y='667' width='180' height='62' rx='8' fill='#f6f8fa' stroke='#57606a' stroke-width='1.5'/>
+<text x='540' y='694' font-family='Helvetica,Arial,sans-serif' font-size='14' font-weight='700' fill='#1f2328' text-anchor='middle'>80 mm 12 V fan</text>
+<text x='540' y='713' font-family='Helvetica,Arial,sans-serif' font-size='11' fill='#59636e' text-anchor='middle'>the machine under test</text>
+<rect x='660' y='667' width='180' height='62' rx='8' fill='#f6f8fa' stroke='#57606a' stroke-width='1.5'/>
+<text x='750' y='694' font-family='Helvetica,Arial,sans-serif' font-size='14' font-weight='700' fill='#1f2328' text-anchor='middle'>Laptop</text>
+<text x='750' y='713' font-family='Helvetica,Arial,sans-serif' font-size='11' fill='#59636e' text-anchor='middle'>micro-USB → ESP32 (5 V + data)</text>
+<line x1='210' y1='698' x2='240' y2='698' stroke='#cf222e' stroke-width='3' marker-end='url(#a)'/>
+<line x1='420' y1='698' x2='450' y2='698' stroke='#cf222e' stroke-width='3' marker-end='url(#a)'/>
+<text x='540' y='755' font-family='Helvetica,Arial,sans-serif' font-size='11' fill='#59636e' text-anchor='middle'>ADXL345 zip-tied to the fan frame (rigid: foam would damp the vibration)</text>
+<text x='30' y='801' font-family='Helvetica,Arial,sans-serif' font-size='11' fill='#59636e'>ESP32 is powered from the laptop over USB during Phases 2–4. Fan ground and ESP32 ground do not need to meet: no signal goes between them.</text>
+</svg>
