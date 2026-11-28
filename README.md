@@ -64,7 +64,11 @@ A bearing defect makes a short impact every time a ball passes it. The impacts r
 
 **What I learned:** with all features the model learned the spectral *fingerprint* of one defect size and fell to 59.3 % on a bigger defect. Keeping only the envelope amplitudes at the bearing fault frequencies (BPFO, BPFI, 2×BSF), which depend on geometry and shaft speed but not on defect size, brought it to 97.7 %. The feature set was chosen by leave-one-severity-out cross-validation, not by the test score.
 
-### Phases 2–4: the same job on a cheap sensor
+| All 17 features: every inner-race fault becomes "ball" | Envelope features only |
+|---|---|
+| ![train 0.007" test 0.021", all features](images/01-fault-size-shift-cm.png) | ![train 0.007" test 0.021", envelope features](images/01-env-features-021-cm.png) |
+
+### Phases 2–4: the same job on a cheap sensor ([walkthrough](docs/HOW-IT-WORKS.md#2-phases-2-4-adapting-to-a-real-sensor))
 
 The ADXL345 samples at most 3200 Hz, so it sees nothing above 1600 Hz and the 2–5 kHz envelope band from Phase 1 is out of reach. The edge model therefore uses 12 cheap features (RMS, peak, crest factor, kurtosis, 8 × 200 Hz band-energy shares), trained on CWRU recordings converted to what an ADXL345 would measure (resampled to 3200 Hz, clipped to ±16 g, quantised to 3.9 mg).
 
@@ -76,7 +80,7 @@ The ADXL345 samples at most 3200 Hz, so it sees nothing above 1600 Hz and the 2�
 | C model vs scikit-learn | probabilities equal to **< 10⁻⁷**, labels 100 % identical |
 | Alert | fires when > 50 % of a node's windows in the last minute are faults, for 30 s |
 
-The drop from 100 % to 83 % is the price of the sensor's bandwidth, not a bug; the Phase 4 robustness test on the real fan will show how much of it survives outside the lab.
+The drop from 100 % to 83 % is the price of the sensor's bandwidth, not a bug. On my own rig the "fault" will be an imbalanced fan, a once-per-revolution signature the ADXL345 sees well; real bearing-defect detection on the device would need a faster sensor (an analog MEMS accelerometer with an external ADC). These numbers are simulated until Phase 3's own dataset replaces them.
 
 ### Limitations
 
@@ -161,7 +165,9 @@ bearing-pulse/
 
 ## Author
 
-**Ali Emre Sarıbıyık**, Electrical & Electronics Engineer. Signal processing, applied ML, embedded systems.
+**Ali Emre Sarıbıyık**: final-year Electrical & Electronics Engineering student. Signal processing, applied ML, embedded systems.
+
+Related: [watt-bench](https://github.com/aemresrbyk/watt-bench), an automated bench that measures regulator efficiency (same build-log style, same ESP32).
 
 ## License
 
