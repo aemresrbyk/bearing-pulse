@@ -17,7 +17,7 @@ flowchart LR
 ```
 
 - **Bearing:** the ball bearing that carries a rotating shaft. When it fails the machine stops, so
-  catching it early saves money. Werover does the same thing for wind turbines at a larger scale.
+  catching it early saves money. Wind turbines and other industrial machines are monitored the same way, at a larger scale.
 - **Idea:** a damaged bearing vibrates differently. Measure the vibration and teach a computer to tell
   normal from faulty.
 - **No hardware yet.** A **simulator** (`sim/node_sim.py`) stands in for the ESP32: it sends real lab
