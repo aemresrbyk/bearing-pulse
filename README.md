@@ -1,6 +1,5 @@
 # Bearing Pulse
 
-[![tests](https://github.com/aemresrbyk/bearing-pulse/actions/workflows/test.yml/badge.svg)](https://github.com/aemresrbyk/bearing-pulse/actions/workflows/test.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-3776ab)
 ![ESP32](https://img.shields.io/badge/target-ESP32-e7352c)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
