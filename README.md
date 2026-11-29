@@ -133,6 +133,20 @@ python src/train_edge.py && python tests/test_edge.py   # retrain, then check C 
 
 Dashboard and the "Bearing fault" alert: http://localhost:3000 · `scripts/stack.sh stop` to shut down.
 
+## Tests
+
+The same computation exists three times: Python (training), C (the device) and that C compiled on the laptop. [`tests/test_edge.py`](tests/test_edge.py) checks they agree:
+
+```console
+$ python src/train_edge.py && python tests/test_edge.py
+max relative error per feature: rms 0, peak 0, crest 0, kurtosis 1.9e-05, band0..7 0
+model: 481 windows, max |C prob - sklearn prob| = 7.21e-08, same label: 100.000%
+end to end on outer race recording: 100.0% 'outer'
+ok
+```
+
+`python src/bearing.py` self-checks the Phase 1 fault-frequency formulas and envelope detector. A GitHub Actions workflow running both is in [`.github/workflows/test.yml`](.github/workflows/test.yml).
+
 ## Repository layout
 
 ```
