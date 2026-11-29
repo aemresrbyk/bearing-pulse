@@ -1,6 +1,6 @@
 # Phase 5: Field-ready
 
-**Status:** 🟨 TLS + password done · buffering, OTA and deep sleep wait for hardware
+**Status:** 🟨 TLS + password done · buffering and OTA written in the firmware, tests need hardware · deep sleep not planned yet
 
 ## Goal
 
@@ -26,12 +26,18 @@ Without protection, anyone on the network could read the data or publish a fake 
 Tested with the simulator in `--tls` mode (connects exactly like the ESP32 will): right password → data
 arrives; wrong or missing password → `not authorised`.
 
-### 15. Survive connection loss ⏳ hardware
+### 15. Survive connection loss ✅ written · ⏳ test on hardware
+
+In [`firmware/src/main.cpp`](../firmware/src/main.cpp): every result is stored with the time it was measured in a 512-entry ring buffer (≈ 2.7 min), and sent oldest-first once MQTT is back. When the buffer is full the oldest results are dropped and counted, so the loss is visible in the serial log.
+
 
 Buffer results in memory (or flash) while Wi-Fi/MQTT is down; send them when the link returns. Test by
 switching the router off for 5 minutes.
 
-### 16. OTA updates and deep sleep ⏳ hardware
+### 16. OTA updates and deep sleep: OTA ✅ written · deep sleep not planned yet
+
+OTA via ArduinoOTA, password-protected: `pio run -e ota -t upload`. Deep sleep only pays off on a battery node that measures a few windows and sleeps; this node runs continuously from USB. Measure the current first, then decide.
+
 
 - Update firmware over Wi-Fi without a USB cable
 - Deep sleep between measurements; measure current draw and estimate battery life

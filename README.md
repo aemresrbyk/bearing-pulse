@@ -41,7 +41,7 @@ Full walkthrough of every part (what, why, which file): [docs/HOW-IT-WORKS.md](d
 | 2 | [Sensor node + MQTT](docs/02-sensor-node-mqtt.md) | ESP32 + ADXL345 over SPI, MQTT, InfluxDB, Grafana | 🟨 Software + wiring done, hardware pending |
 | 3 | [Edge features](docs/03-edge-features.md) | Features computed on the ESP32 in C, own labelled dataset | 🟨 C features tested against NumPy; own dataset needs hardware |
 | 4 | [TinyML on ESP32](docs/04-tinyml-on-esp32.md) | Model on the device, Grafana alarm, robustness test | 🟨 C model + alert done; on-device run needs hardware |
-| 5 | [Field-ready](docs/05-field-ready.md) | TLS, offline buffering, OTA updates, deep sleep | 🟨 TLS + password done; the rest needs hardware |
+| 5 | [Field-ready](docs/05-field-ready.md) | TLS, offline buffering, OTA updates, deep sleep | 🟨 TLS done; buffering + OTA written, need hardware to test |
 | 6 | [Custom board](docs/06-custom-pcb.md) | PCB designed in KiCad (order-ready), built by hand on perfboard | ⬜ Planned |
 
 ## Results
@@ -157,6 +157,7 @@ bearing-pulse/
 │   └── train_edge.py      trains the edge model, exports it to C
 ├── notebooks/             Phase 1 analysis, one notebook per step
 ├── firmware/
+│   ├── src/main.cpp       sensor node: SPI sampling, on-device model, TLS MQTT, backlog, OTA
 │   └── lib/bearing_edge/  C99 features + generated Random Forest (runs on the ESP32)
 ├── tests/test_edge.py     C features and model == Python reference
 ├── sim/node_sim.py        simulated sensor node (stands in for the ESP32)
@@ -172,7 +173,7 @@ bearing-pulse/
 ## Next steps (hardware on its way)
 
 - [x] Wiring diagram and SPI pin choice
-- [ ] ESP32 firmware: ADXL345 over SPI, Wi-Fi + TLS MQTT, `bearing_edge` on the device, offline buffering, OTA; compiled before the board arrives
+- [x] ESP32 firmware: ADXL345 over SPI, TLS MQTT, `bearing_edge` on the device, offline backlog, OTA; compiles, first run waits for the board ([firmware/](firmware/README.md))
 - [ ] Scripts to record labelled data (normal / imbalance) and retrain on it, tested with the simulator
 - [ ] KiCad schematic and layout (Phase 6)
 

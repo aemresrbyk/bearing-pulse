@@ -307,12 +307,32 @@ password from `.env`). Tested: right password → data arrived; wrong password a
 
 Tested: inner race data → alert fired; normal data → it cleared.
 
-### 3.3 Not done yet (waiting for hardware)
+### 3.3 The ESP32 program: `firmware/src/main.cpp`
 
-- **The ESP32 main program:** connect to Wi-Fi, read the ADXL345, call `be_features` + `be_predict`,
-  publish over TLS MQTT. The library is ready; the program that uses it is written with the hardware.
-- **Connection loss (15):** keep results in memory while Wi-Fi is down, send them when it's back.
-- **OTA (16):** update the device over the air. **Deep sleep:** sleep between measurements to save battery.
+Written and compiled; the first real run waits for the board. Details: [firmware/README.md](../firmware/README.md).
+
+- **Reading the sensor:** SPI at 5 MHz, mode 3 (both from the datasheet). The ADXL345 is set to 3200 Hz,
+  ±16 g, full resolution (3.9 mg per bit) and **stream FIFO** mode: it keeps the newest 32 samples itself.
+  When 16 are waiting it raises **INT1**, and the ESP32 reads them all.
+- **Why a separate task for that:** 32 samples at 3200 Hz is only 10 ms. Sending over TLS can take longer,
+  and then samples would be lost. So reading runs in its own FreeRTOS task with the highest priority;
+  the network work happens in `loop()` and can be slow without harm.
+- **Two buffers:** while `loop()` works on one 1024-sample window, the sampler fills the other. If
+  `loop()` ever falls behind, a whole window is dropped and counted (never a half-overwritten one).
+- **Gravity:** the ADXL345 measures gravity, CWRU's sensor did not. The window mean is subtracted before
+  `be_features`, otherwise RMS would mostly measure gravity.
+- **Time:** the ESP32 asks an NTP server for the real time at start-up. Needed for the timestamps and to
+  check the broker certificate's validity dates.
+- **Connection loss (15):** every result goes into a ring buffer of 512 (≈ 2.7 minutes) with the time it
+  was measured; when MQTT is back they are sent oldest first. Full buffer → the oldest are dropped and counted.
+- **OTA (16):** new firmware over Wi-Fi with a password (`pio run -e ota -t upload`).
+- **Secrets:** `scripts/make_secrets.sh` writes `firmware/src/secrets.h` (Wi-Fi, MQTT password, CA
+  certificate) from `.env`; the file is git-ignored.
+
+### 3.4 Not done yet (waiting for hardware)
+
+- **First run on the board:** check the sensor ID (0xE5), the real sample rate, and that nothing is dropped.
+- **Deep sleep:** only useful for a battery node; measure the current first.
 - **Own data (11), own model (12), robustness test (14):** with the fan.
 
 ---
