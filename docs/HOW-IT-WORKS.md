@@ -333,7 +333,7 @@ Written and compiled; the first real run waits for the board. Details: [firmware
 
 - **First run on the board:** check the sensor ID (0xE5), the real sample rate, and that nothing is dropped.
 - **Deep sleep:** only useful for a battery node; measure the current first.
-- **Own data (11), own model (12), robustness test (14):** with the fan.
+- **Own data (11), own model (12), robustness test (14):** with the fan. The scripts are ready: `src/record.py` and `src/train_own.py`.
 
 ---
 
@@ -344,6 +344,7 @@ cd ~/Desktop/projects/bearing-pulse
 source .venv/bin/activate
 python src/bearing.py                                   # Phase 1 self-check → ok
 python tests/test_edge.py                               # C == Python tests → ok
+python tests/test_own.py                                # recording, retraining, diagnosis → ok
 scripts/stack.sh start                                  # start the stack
 python sim/node_sim.py --mode model --cycle --tls       # fake sensor (Ctrl+C to stop)
 ```

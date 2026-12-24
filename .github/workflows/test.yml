@@ -16,6 +16,9 @@ jobs:
           cache: pip
       - run: pip install numpy scipy scikit-learn matplotlib
 
+      - name: Recording, retraining and diagnosis (synthetic signals, no dataset)
+        run: python tests/test_own.py
+
       # CWRU recordings are not in the repo; cache them so the site is hit only once
       - uses: actions/cache@v4
         with:

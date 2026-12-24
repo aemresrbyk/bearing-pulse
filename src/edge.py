@@ -24,7 +24,7 @@ WINDOW = 1024        # 0.32 s ≈ 9.6 shaft revolutions at 1797 rpm; power of 2 
 N_BANDS = 8          # 0-1600 Hz in 200 Hz bands
 LSB_G, RANGE_G = 0.0039, 16
 FEATURE_NAMES = ["rms", "peak", "crest", "kurtosis"] + [f"band{i}" for i in range(N_BANDS)]
-CLASSES = ["normal", "inner", "ball", "outer"]
+CLASSES = ["normal", "inner", "ball", "outer"]   # what the CWRU model is trained on
 
 
 def adxl345(x12k):
@@ -71,6 +71,12 @@ def lib():
     return _lib
 
 
+def model_classes():
+    """Labels of the model that is compiled in right now (CWRU or own data)."""
+    n = ctypes.c_int.in_dll(lib(), "be_n_class").value
+    return [s.decode() for s in (ctypes.c_char_p * n).in_dll(lib(), "be_class_names")]
+
+
 def _f32(a):
     a = np.ascontiguousarray(a, dtype=np.float32)
     return a, a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
@@ -86,7 +92,7 @@ def c_features(w):
 
 def c_predict_features(f):
     f, fp = _f32(f)
-    prob, pp = _f32(np.zeros(len(CLASSES)))
+    prob, pp = _f32(np.zeros(len(model_classes())))
     k = lib().be_predict(fp, pp)
     return k, prob
 
@@ -94,4 +100,4 @@ def c_predict_features(f):
 def predict(w):
     """What the device publishes: label + confidence, computed by the C code."""
     k, prob = c_predict_features(c_features(w))
-    return {"label": CLASSES[k], "confidence": round(float(prob[k]), 3)}
+    return {"label": model_classes()[k], "confidence": round(float(prob[k]), 3)}

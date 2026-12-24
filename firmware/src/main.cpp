@@ -14,7 +14,9 @@
 
 #define NODE     "node1"
 #define AXIS     0      // 0 = X, 1 = Y, 2 = Z: mount so this axis is radial to the fan shaft, like CWRU's sensor
-#define SEND_RAW 0      // 1 = also publish raw samples (~27 kB/s), needed to record our own dataset
+#ifndef SEND_RAW
+#define SEND_RAW 0      // 1 = also publish raw samples (~27 kB/s) for src/record.py: pio run -e record -t upload
+#endif
 
 const int PIN_SCK = 18, PIN_MISO = 19, PIN_MOSI = 23, PIN_CS = 5, PIN_INT1 = 4;
 const uint32_t FS = 3200;
@@ -125,7 +127,6 @@ void keep(const Result &r) {
 // ---------- MQTT ----------
 WiFiClientSecure net;
 PubSubClient mqtt(net);
-const char *CLASSES[BE_N_CLASS] = {"normal", "inner", "ball", "outer"};
 const char *FEATURES[BE_N_FEAT] = {"rms", "peak", "crest", "kurtosis", "band0", "band1",
                                    "band2", "band3", "band4", "band5", "band6", "band7"};
 
@@ -135,7 +136,7 @@ bool publishResult(const Result &r) {
   for (int i = 0; i < BE_N_FEAT; i++)  // NaN is not valid JSON: send null, the bridge skips the message
     p += isfinite(r.f[i]) ? snprintf(msg + p, sizeof msg - p, ",\"%s\":%.6g", FEATURES[i], r.f[i])
                           : snprintf(msg + p, sizeof msg - p, ",\"%s\":null", FEATURES[i]);
-  snprintf(msg + p, sizeof msg - p, ",\"label\":\"%s\",\"confidence\":%.3f}", CLASSES[r.label], r.conf);
+  snprintf(msg + p, sizeof msg - p, ",\"label\":\"%s\",\"confidence\":%.3f}", be_class_names[r.label], r.conf);
   return mqtt.publish("bearingpulse/" NODE "/model", msg);
 }
 

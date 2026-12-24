@@ -34,4 +34,12 @@ Notes:
 
 ## Own data (Phase 3+)
 
-Recorded from the ESP32 + ADXL345 node. Format and labeling notes go here.
+Recorded from the ESP32 + ADXL345 node by `src/record.py` into `data/own/`, one `.npz` per run:
+
+| Key | Meaning |
+|---|---|
+| `x` | samples in g, window mean already removed by the node |
+| `lengths` | samples per gap-free segment (they add up to `len(x)`) |
+| `fs`, `fs_measured` | nominal rate; rate by the node's clock (NaN if there was a gap) |
+| `label`, `speed`, `note`, `node` | e.g. `imbalance`, fan voltage, free text, node name |
+| `synthetic` | true if it came from the simulator |

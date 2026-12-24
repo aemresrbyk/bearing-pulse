@@ -21,6 +21,20 @@ to spare. Accuracy is measured **leave-one-load-out**: train on three motor load
 Lower than Phase 1's 100 % because the fault signature is weak below 1600 Hz. Expected, and the reason the
 device reports its confidence.
 
+**On my own data:** [`src/train_own.py`](../src/train_own.py) trains the same small forest on `data/own/`.
+
+```bash
+python src/train_own.py             # report
+python src/train_own.py --export    # write model.c, then flash
+```
+
+It holds out whole sessions, never single windows, because neighbouring windows are nearly identical. It also
+holds out whole fan speeds, which is the first half of the robustness test (step 14). The score is the mean of
+the per-class accuracies, so always answering "normal" gives 0.50, not a flattering number.
+
+The class list is generated together with the model (`model_classes.h`, `be_class_names`). It used to be fixed
+at 4 in the firmware, and a 2-class model would have been labelled wrongly.
+
 ### 13. Deploy to the ESP32 ✅ C code · ⏳ hardware
 
 `tree_to_c()` turns each scikit-learn tree into nested `if (feat[9] <= -1.03f) { … }` code;

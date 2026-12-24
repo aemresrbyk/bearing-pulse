@@ -7,6 +7,7 @@ firmware will send, so the bridge, database and dashboard don't change when the 
     python sim/node_sim.py --mode features            # features only (Phase 3)
     python sim/node_sim.py --mode model --cycle       # on-device prediction (Phase 4)
     python sim/node_sim.py --mode model --tls         # over TLS + password like the real node (Phase 5)
+    python sim/node_sim.py --source fan --condition imbalance --speed 9   # synthetic fan, needs no dataset
 """
 import argparse
 import json
@@ -19,6 +20,7 @@ import paho.mqtt.client as mqtt
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import bearing  # noqa: E402
 import edge  # noqa: E402  (features and model run through the firmware C code)
+import fan  # noqa: E402
 
 FS = edge.FS
 BATCH = 256          # samples per raw MQTT message (80 ms)
@@ -29,7 +31,10 @@ RECORDING = {"normal": 98, "inner": 106, "ball": 119, "outer": 131}
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--condition", choices=list(RECORDING), default="normal")
+    ap.add_argument("--condition", choices=[*RECORDING, "imbalance"], default="normal")
+    ap.add_argument("--source", choices=["cwru", "fan"], default="cwru")
+    ap.add_argument("--speed", type=float, default=12, help="fan voltage, only with --source fan")
+    ap.add_argument("--seed", type=int, default=0, help="only with --source fan: another seed is another run")
     ap.add_argument("--cycle", action="store_true", help="go through all conditions")
     ap.add_argument("--period", type=float, default=20, help="seconds per condition with --cycle")
     ap.add_argument("--mode", choices=["raw", "features", "model"], default="raw")
@@ -39,7 +44,12 @@ def main():
     ap.add_argument("--tls", action="store_true", help="port 8883 with TLS + password from .env (Phase 5)")
     args = ap.parse_args()
 
-    signals = {c: edge.adxl345(bearing.load(n)[0]) for c, n in RECORDING.items()}
+    if args.source == "fan":
+        signals = {c: fan.fan(c, args.speed, seed=args.seed) for c in fan.LABELS}
+    else:
+        signals = {c: edge.adxl345(bearing.load(n)[0]) for c, n in RECORDING.items()}
+    if args.condition not in signals:
+        ap.error(f"--source {args.source} has only: {', '.join(signals)}")
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sim-{args.node}")
     port = 1883
@@ -52,7 +62,7 @@ def main():
     client.connect(args.host, port)
     client.loop_start()
 
-    order = list(RECORDING) if args.cycle else [args.condition]
+    order = list(signals) if args.cycle else [args.condition]
     step = BATCH if args.mode == "raw" else edge.WINDOW
     start, sent_bytes, k = time.time(), 0, 0
     while time.time() - start < args.seconds:

@@ -131,6 +131,12 @@ python sim/node_sim.py --mode model --cycle --tls       # normal → inner → b
 python src/train_edge.py && python tests/test_edge.py   # retrain, then check C == Python, prints "ok"
 ```
 
+**Diagnose one recording offline**, with the reason for the answer:
+
+```bash
+python src/diagnose.py data/raw/105.mat --fs 12000 --rpm 1797 --html report.html
+```
+
 Dashboard and the "Bearing fault" alert: http://localhost:3000 · `scripts/stack.sh stop` to shut down.
 
 ## Tests
@@ -145,7 +151,9 @@ end to end on outer race recording: 100.0% 'outer'
 ok
 ```
 
-`python src/bearing.py` self-checks the Phase 1 fault-frequency formulas and envelope detector. A GitHub Actions workflow running both is in [`.github/workflows/test.yml`](.github/workflows/test.yml).
+[`tests/test_own.py`](tests/test_own.py) covers recording, retraining and diagnosis on synthetic signals, so it runs without the dataset.
+
+`python src/bearing.py` self-checks the Phase 1 fault-frequency formulas and envelope detector. A GitHub Actions workflow running all of them is in [`.github/workflows/test.yml`](.github/workflows/test.yml).
 
 ## Repository layout
 
@@ -154,13 +162,17 @@ bearing-pulse/
 ├── src/
 │   ├── bearing.py         Phase 1: loading, fault frequencies, envelope, features
 │   ├── edge.py            ADXL345 model, edge features, ctypes wrapper for the C library
-│   └── train_edge.py      trains the edge model, exports it to C
+│   ├── train_edge.py      trains the edge model on CWRU, exports it to C
+│   ├── record.py          records labelled raw data from the node
+│   ├── train_own.py       retrains and exports the edge model on those recordings
+│   ├── diagnose.py        explainable offline diagnosis, HTML report
+│   └── benchmark.py       physics vs Random Forest vs CNN under changed conditions
 ├── notebooks/             Phase 1 analysis, one notebook per step
 ├── firmware/
 │   ├── src/main.cpp       sensor node: SPI sampling, on-device model, TLS MQTT, backlog, OTA
 │   └── lib/bearing_edge/  C99 features + generated Random Forest (runs on the ESP32)
-├── tests/test_edge.py     C features and model == Python reference
-├── sim/node_sim.py        simulated sensor node (stands in for the ESP32)
+├── tests/                 C == Python reference; recording, retraining, diagnosis
+├── sim/                   simulated sensor node (CWRU recordings or a synthetic fan)
 ├── bridge/                MQTT → InfluxDB bridge
 ├── grafana/               dashboard and alert rule, loaded from files
 ├── services/, scripts/    Mosquitto config, TLS setup, start/stop script
@@ -174,7 +186,9 @@ bearing-pulse/
 
 - [x] Wiring diagram and SPI pin choice
 - [x] ESP32 firmware: ADXL345 over SPI, TLS MQTT, `bearing_edge` on the device, offline backlog, OTA; compiles, first run waits for the board ([firmware/](firmware/README.md))
-- [ ] Scripts to record labelled data (normal / imbalance) and retrain on it, tested with the simulator
+- [x] Scripts to record labelled data (normal / imbalance) and retrain on it, tested with the simulator
+- [x] Explainable offline diagnosis with an HTML report ([docs](docs/07-offline-diagnosis.md))
+- [ ] Run the four-method benchmark on the CWRU data and write up the result (`python src/benchmark.py`)
 - [ ] KiCad schematic and layout (Phase 6)
 
 ## Author

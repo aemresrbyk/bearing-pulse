@@ -33,13 +33,35 @@ Window: 1024 samples = 0.32 s ≈ 9.6 shaft revolutions; a power of two for the 
 - Test: [`tests/test_edge.py`](../tests/test_edge.py) compiles the C on the laptop, calls it through
   `ctypes` and compares it with NumPy on every class and load.
 
-### 11. Build my own labelled dataset ⏳ hardware
+### 11. Build my own labelled dataset ✅ scripts · ⏳ hardware
 
 - **Normal:** fan running as-is
 - **Fault (imbalance):** tape or a small weight on one blade
 - Different supply voltages (fan speeds) via the LM2596
 
-Recorded windows go under `data/own/`.
+Recordings go under `data/own/`, one file per run, written by [`src/record.py`](../src/record.py):
+
+```bash
+cd firmware && pio run -e record -t upload && cd ..      # firmware that also sends raw samples
+python src/record.py --label normal    --speed 12 --seconds 120
+python src/record.py --label imbalance --speed 12 --seconds 120
+```
+
+How to record so that the result means something:
+
+- **Alternate the labels** (normal, imbalance, normal, ...). Recording all of one label first lets the model
+  learn "morning vs afternoon" or "how the sensor sat that day" instead of the fault.
+- **At least 3 sessions per label and 3 voltages.** With only two voltages the simulated imbalance at the
+  unseen lower one was mostly missed (36 % found): the force grows with speed squared, so a slow fan shows less of it.
+- **Lost packets start a new segment.** A gap inside a window would look like an impact.
+
+Try it without hardware. `sim/fan.py` makes a synthetic fan whose amplitudes are guesses, so it tests the
+scripts and says nothing about a real fan. Its recordings are marked and are refused by `--export`:
+
+```bash
+python sim/node_sim.py --source fan --condition imbalance --speed 9 --seconds 40 &
+python src/record.py --label imbalance --speed 9 --seconds 30 --out /tmp/own
+```
 
 ## Results
 
