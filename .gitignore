@@ -29,3 +29,6 @@ fp-info-cache
 
 # Local stack data and logs
 .local/
+
+# Model checkpoints (download them, don't commit them)
+*.ckpt

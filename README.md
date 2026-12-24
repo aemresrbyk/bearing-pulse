@@ -166,7 +166,8 @@ bearing-pulse/
 │   ├── record.py          records labelled raw data from the node
 │   ├── train_own.py       retrains and exports the edge model on those recordings
 │   ├── diagnose.py        explainable offline diagnosis, HTML report
-│   └── benchmark.py       physics vs Random Forest vs CNN under changed conditions
+│   ├── benchmark.py       physics vs Random Forest vs CNN vs UniFault under changed conditions
+│   └── unifault.py        UniFault network, loads the published weights (optional, needs torch)
 ├── notebooks/             Phase 1 analysis, one notebook per step
 ├── firmware/
 │   ├── src/main.cpp       sensor node: SPI sampling, on-device model, TLS MQTT, backlog, OTA
@@ -188,7 +189,7 @@ bearing-pulse/
 - [x] ESP32 firmware: ADXL345 over SPI, TLS MQTT, `bearing_edge` on the device, offline backlog, OTA; compiles, first run waits for the board ([firmware/](firmware/README.md))
 - [x] Scripts to record labelled data (normal / imbalance) and retrain on it, tested with the simulator
 - [x] Explainable offline diagnosis with an HTML report ([docs](docs/07-offline-diagnosis.md))
-- [ ] Run the four-method benchmark on the CWRU data and write up the result (`python src/benchmark.py`)
+- [ ] Run the method benchmark on the CWRU data and write up the result (`python src/benchmark.py`)
 - [ ] KiCad schematic and layout (Phase 6)
 
 ## Author

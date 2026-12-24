@@ -43,9 +43,28 @@ These show the code does what it should. They are not an accuracy: real machines
 ## Benchmark
 
 [`src/benchmark.py`](../src/benchmark.py) compares this rule with a Random Forest (17 features, or only the 3
-envelope features) and a small CNN on the same CWRU splits: one motor load held out, then one defect size held out.
+envelope features), a small CNN and UniFault on the same CWRU splits: one motor load held out, then one defect size held out.
 
-| Held out | Physics | RF 17 | RF envelope | CNN |
-|---|---|---|---|---|
-| Load | ⏳ | ⏳ | ⏳ | ⏳ |
-| Defect size | ⏳ | ⏳ | ⏳ | ⏳ |
+| Held out | Physics | RF 17 | RF envelope | CNN | UniFault, scratch | UniFault, pretrained* |
+|---|---|---|---|---|---|---|
+| Load | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| Defect size | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+
+### * Why UniFault gets an asterisk
+
+[UniFault](https://arxiv.org/abs/2504.01373) is a transformer pretrained on many bearing datasets. The paper lists
+CWRU among them and names only IMS, PU and CNC as kept out of pretraining. So the published weights have probably
+seen the very recordings used as the test here, and a high score could be memory.
+
+To keep the comparison honest, [`src/unifault.py`](../src/unifault.py) also trains the **same network from random
+weights**. The gap between the two columns is what pretraining added, at most. A clean test of the pretrained model
+needs data it has never seen, such as my own recordings from a faster sensor.
+
+```bash
+pip install torch
+# download the "Tiny Model" checkpoint linked in github.com/emadeldeen24/UniFault
+python src/benchmark.py --unifault path/to/pretrain-epoch=1.ckpt
+```
+
+Use a machine with an NVIDIA or Apple GPU: the full run trains UniFault 42 times (7 splits, 3 seeds, 2 versions).
+`--seeds 1` cuts that to 14 for a first look.

@@ -1,14 +1,18 @@
-"""Which method survives a change of conditions? Four methods on the same CWRU data and the same splits.
+"""Which method survives a change of conditions? Several methods on the same CWRU data and the same splits.
 
     python src/benchmark.py                 # needs data/raw (see data/README.md)
     pip install torch                       # optional: adds the CNN
+    python src/benchmark.py --unifault pretrain-epoch=1.ckpt    # also UniFault, see src/unifault.py
 
     physics      src/diagnose.py: fault frequencies + envelope, never trained
     RF 17        Random Forest on all Phase 1 features
     RF env       Random Forest on the 3 envelope features
     CNN          small 1-D network on the raw signal
+    UF scratch   UniFault's transformer from random weights
+    UF pretr.*   the same network, published weights, fine-tuned. * has probably seen CWRU already
 
-Every method decides on the same blocks of about 1 s (6 windows of 2048 samples). The trained ones
+Every method decides on the same blocks of about 1 s (6 windows of 2048 samples; UniFault
+cuts the same block into 0.1 s windows). The trained ones
 average their window probabilities over the block. Reported: mean of the per-class accuracies, so
 always answering one class scores 0.25. The physics settings were fixed before running this.
 """
@@ -110,6 +114,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--json", help="also save the numbers here")
+    ap.add_argument("--unifault", metavar="CKPT", help="published UniFault tiny checkpoint")
     args = ap.parse_args(argv)
     missing = [n for n in ALL_FILES if not (bearing.RAW / f"{n}.mat").exists()]
     if missing:
@@ -121,8 +126,13 @@ def main(argv=None):
     try:
         import torch  # noqa: F401
         methods["CNN"] = cnn
+        if args.unifault:
+            import unifault
+            unifault.UniFault().load_pretrained(args.unifault)      # fail now, not after an hour
+            methods["UF scratch"] = unifault.method()
+            methods["UF pretr.*"] = unifault.method(args.unifault)
     except ImportError:
-        print("torch is not installed: CNN skipped")
+        print("torch is not installed: CNN and UniFault skipped")
 
     rows = []
     print(f"{'held out':<22}" + "".join(f"{m:>16}" for m in methods))
@@ -136,6 +146,9 @@ def main(argv=None):
     for experiment in ("load", "defect size"):
         mean = {m: np.mean([r[m][0] for r in rows if r["experiment"] == experiment]) for m in methods}
         print(f"{'mean, ' + experiment:<22}" + "".join(f"{mean[m]:>16.1%}" for m in methods))
+    if args.unifault:
+        print("* the published UniFault weights have probably seen CWRU during pretraining: not a fair score,\n"
+              "  compare it only with UF scratch")
     if args.json:
         with open(args.json, "w") as f:
             json.dump(rows, f, indent=1)
