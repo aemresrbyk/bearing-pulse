@@ -2,6 +2,8 @@
 
     python tests/test_own.py
 """
+import contextlib
+import io
 import shutil
 import sys
 import tempfile
@@ -109,6 +111,11 @@ def test_diagnose(tmp):
         assert "not recorded" in str(e)
     np.savetxt(tmp / "x.csv", defect(freqs["inner"]))
     diagnose.main([str(tmp / "x.csv"), "--fs", "12000", "--rpm", "1797", "--html", str(tmp / "r.html")])
+    out = io.StringIO()                                    # several files, one of them missing
+    with contextlib.redirect_stdout(out):
+        diagnose.main([str(tmp / "x.csv"), str(tmp / "gone.csv"), "--fs", "12000", "--rpm", "1797"])
+    first, second = out.getvalue().splitlines()
+    assert "inner" in first and "error" in second
     page = (tmp / "r.html").read_text(encoding="utf-8")
     assert "Fault signature: inner" in page and "http" not in page     # nothing is loaded from the network
 

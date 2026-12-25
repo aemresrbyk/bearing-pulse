@@ -89,6 +89,18 @@ def cnn(train, test, seed, epochs=30):
     return p.reshape(len(test), PER_BLOCK, -1).mean(1).argmax(1)
 
 
+def cross_check(test, forest_pred):
+    """Physics rule and forest together. Answer only when both say the same, otherwise "not sure" (-1).
+    A physics peak below diagnose.STRONG names no part, so it can't agree with anything."""
+    out = np.full(len(test), -1)
+    for i, b in enumerate(test):
+        verdict, ev, _ = diagnose.diagnose(b["x"].ravel(), bearing.FS, diagnose.fault_freqs(b["rpm"]))
+        if verdict is None or ev[0].ratio >= diagnose.STRONG:
+            c = bearing.CLASSES.index(verdict or "normal")
+            out[i] = c if c == forest_pred[i] else -1
+    return out
+
+
 def splits(data):
     """(experiment, held-out value, train blocks, test blocks)"""
     s7 = [b for b in data if b["sev"] == 7]
@@ -134,18 +146,32 @@ def main(argv=None):
     except ImportError:
         print("torch is not installed: CNN and UniFault skipped")
 
-    rows = []
+    rows, checked = [], []
     print(f"{'held out':<22}" + "".join(f"{m:>16}" for m in methods))
     for experiment, held, train, test in splits(blocks()):
         row = {"experiment": experiment, "held_out": held, "test_blocks": len(test)}
         for m, run in methods.items():
-            s = [score(test, run(train, test, seed)) for seed in range(1 if m == "physics" else args.seeds)]
+            preds = [run(train, test, seed) for seed in range(1 if m == "physics" else args.seeds)]
+            s = [score(test, p) for p in preds]
+            if m == "RF env":
+                y = np.array([b["y"] for b in test])
+                both = [cross_check(test, p) for p in preds]
+                row["cross-check"] = {
+                    "right": float(np.mean([(p == y).mean() for p in both])),
+                    "wrong": float(np.mean([((p != y) & (p >= 0)).mean() for p in both])),
+                    "not sure": float(np.mean([(p < 0).mean() for p in both])),
+                    "forest alone wrong": float(np.mean([(p != y).mean() for p in preds]))}
+                checked.append((f"{experiment} {held}", row["cross-check"]))
             row[m] = [float(np.mean(s)), float(np.std(s))]
         rows.append(row)
         print(f"{experiment + ' ' + held:<22}" + "".join(f"{row[m][0]:>9.1%} ±{row[m][1]:5.1%}" for m in methods))
     for experiment in ("load", "defect size"):
         mean = {m: np.mean([r[m][0] for r in rows if r["experiment"] == experiment]) for m in methods}
         print(f"{'mean, ' + experiment:<22}" + "".join(f"{mean[m]:>16.1%}" for m in methods))
+    print("\nPhysics and RF env must agree, otherwise the answer is \"not sure\". Share of blocks:")
+    print(f"{'held out':<22}" + "".join(f"{k:>20}" for k in checked[0][1]))
+    for name, c in checked:
+        print(f"{name:<22}" + "".join(f"{v:>20.1%}" for v in c.values()))
     if args.unifault:
         print("* the published UniFault weights have probably seen CWRU during pretraining: not a fair score,\n"
               "  compare it only with UF scratch")

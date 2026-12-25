@@ -2,8 +2,8 @@
 
 The node must send raw samples: flash it with `pio run -e record -t upload`, or use the simulator.
 
-    python src/record.py --label normal    --speed 12 --seconds 120
-    python src/record.py --label imbalance --speed 12 --seconds 120
+    python src/record.py --label normal    --speed 10 --seconds 120
+    python src/record.py --label imbalance --speed 10 --seconds 120
 
 One run = one file = one *session*. Training holds out whole sessions, so make several short ones and
 switch the fan between normal and imbalance each time instead of recording all of one label first.

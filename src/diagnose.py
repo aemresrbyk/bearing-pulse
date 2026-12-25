@@ -1,6 +1,7 @@
 """Explainable bearing diagnosis for one recording. Runs offline and needs no training data.
 
     python src/diagnose.py data/raw/105.mat --fs 12000 --rpm 1797 --html report.html
+    python src/diagnose.py data/raw/105.mat data/raw/130.mat --fs 12000 --rpm 1797    # several files: one line each
     python src/diagnose.py pump.csv --fs 25600 --rpm 1480 --balls 8 --ball-d 7.9 --pitch-d 34.5
 
 A classifier says "inner race, 0.91". This says why: which fault frequency the bearing geometry
@@ -27,8 +28,8 @@ WHY = {
 }
 TOLERANCE = 0.015     # balls slip a little, so real peaks sit up to 1-2 % off the formula
 STRONG = 150          # below this many times the noise floor the report does not name the damaged part.
-                      # Set after looking at CWRU (wrong answers: up to 62x, right ones: 252x and more, two
-                      # exceptions), so it still needs checking on data from another machine
+                      # Set on CWRU, then checked unchanged on two other machines (src/validate.py):
+                      # 547 blocks of 1 s, no wrong part named. The price is more "unclear" answers
 P_LIMIT = 1e-4        # a peak this strong appears in plain noise less than once in 10 000 looks
 
 
@@ -108,12 +109,16 @@ def explain(verdict, ev, seconds):
                 "is healthy: early, very severe or differently shaped damage can lack this signature.")
     if top.ratio < STRONG:
         return (f"Something repeats in the vibration, but it is too weak to name the damaged part. The strongest "
-                f"candidate is {FAULTS[verdict]} at {top.found:.1f} Hz, {top.ratio:.0f}x the noise floor. On the CWRU test "
-                "data, answers this weak were nearly always wrong about the part, most often because a ball was "
-                "damaged. Inspect the bearing or measure again.")
+                f"candidate is {FAULTS[verdict]} at {top.found:.1f} Hz, {top.ratio:.0f}x the noise floor. In the test "
+                "data answers this weak were often wrong about the part, and some came from healthy bearings. Inspect the bearing or measure again.")
     return (f"Signature of a defect on the {verdict + (' race' if verdict != 'ball' else '')}. The bearing geometry "
             f"predicts clicks at {top.expected:.1f} Hz ({FAULTS[verdict]}); the envelope spectrum has a peak at "
             f"{top.found:.1f} Hz, {top.ratio:.0f}x the noise floor. Reason: {WHY[verdict]}.")
+
+
+def one_line(verdict, ev):
+    answer = "no signature" if verdict is None else verdict if ev[0].ratio >= STRONG else "part unclear"
+    return f"{answer:<14}{FAULTS[ev[0].fault]:<6}{ev[0].ratio:8.0f}x noise"
 
 
 def _p(p):
@@ -200,7 +205,7 @@ def read_signal(path, key=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("file")
+    ap.add_argument("file", nargs="+")
     ap.add_argument("--fs", type=float, required=True, help="sample rate, Hz")
     ap.add_argument("--rpm", type=float, required=True, help="shaft speed")
     ap.add_argument("--key", help=".mat / .npz variable, or .csv column number (from 0)")
@@ -211,9 +216,19 @@ def main(argv=None):
     ap.add_argument("--band", type=float, nargs=2, metavar=("LOW", "HIGH"), help="resonance band, Hz")
     ap.add_argument("--html", help="write a self-contained report")
     a = ap.parse_args(argv)
+    freqs = fault_freqs(a.rpm, a.balls, a.ball_d, a.pitch_d, a.angle)
+    if len(a.file) > 1:
+        if a.html:
+            ap.error("--html works with one file")
+        for name in a.file:             # one unreadable file must not stop the rest
+            try:
+                print(f"{Path(name).name:<28}{one_line(*diagnose(read_signal(name, a.key), a.fs, freqs, a.band)[:2])}")
+            except (ValueError, KeyError, OSError) as e:
+                print(f"{Path(name).name:<28}error: {e}")
+        return
     try:
-        x = read_signal(a.file, a.key)
-        verdict, ev, spec = diagnose(x, a.fs, fault_freqs(a.rpm, a.balls, a.ball_d, a.pitch_d, a.angle), a.band)
+        x = read_signal(a.file[0], a.key)
+        verdict, ev, spec = diagnose(x, a.fs, freqs, a.band)
     except (ValueError, KeyError, OSError) as e:
         raise SystemExit(f"error: {e}")
     print(explain(verdict, ev, len(x) / a.fs))
@@ -221,7 +236,7 @@ def main(argv=None):
         print(f"  {e.fault:<6} {FAULTS[e.fault]:<6} predicted {e.expected:6.1f} Hz, found {e.found:6.1f} Hz, "
               f"{e.ratio:7.1f}x noise, p {_p(e.p)}")
     if a.html:
-        write_html(a.html, Path(a.file).name, x, a.fs, a.rpm, verdict, ev, spec)
+        write_html(a.html, Path(a.file[0]).name, x, a.fs, a.rpm, verdict, ev, spec)
         print(f"wrote {a.html}")
 
 

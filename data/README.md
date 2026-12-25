@@ -1,6 +1,6 @@
 # Data
 
-Raw data is **not** committed to this repo. Download it into `data/raw/` (ignored by git).
+The recordings are not in this repo. Download them into `data/raw/` (ignored by git).
 
 ## CWRU Bearing Data Center (Phase 1)
 
@@ -28,11 +28,34 @@ done
 
 Notes:
 - Normal baseline files **are** sampled at 48 kHz (verified: read as 48 kHz, their spectral peaks match the 12 kHz fault files). `src/bearing.py` resamples them with `scipy.signal.resample_poly(x, 1, 4)`.
-- `99.mat` also contains `X098_*` keys — always build the key from the file number.
+- `99.mat` also contains `X098_*` keys, so always build the key from the file number.
 - 98 and 99 have no RPM field; nominal 1772 / 1750 rpm is used.
 - Shaft speed at 0 HP ≈ 1797 rpm.
 
-## Own data (Phase 3+)
+## MFPT (check of the diagnosis)
+
+20 recordings: healthy, inner race, outer race. Shaft 25 Hz, 8 balls, ball 0.235", pitch 1.245". License CC BY-NC-SA 4.0.
+Copy hosted by [MathWorks](https://github.com/mathworks/RollingElementBearingFaultDiagnosis-Data).
+
+```bash
+git clone --depth 1 https://github.com/mathworks/RollingElementBearingFaultDiagnosis-Data /tmp/mfpt
+mkdir -p data/raw/mfpt && cp /tmp/mfpt/*_data/*.mat data/raw/mfpt/
+```
+
+## SpectraQuest (check of the diagnosis)
+
+16 recordings at 12.8 kHz: healthy, inner race, outer race, ball, each at 1000 to 2500 rpm. MB ER-10K bearing, 8 balls, ball 0.34",
+pitch 1.49". License CC BY 4.0, [doi 10.5281/zenodo.22705165](https://doi.org/10.5281/zenodo.22705165). The files with
+combined faults (`CF_`) are not used.
+
+```bash
+mkdir -p data/raw/spectraquest && cd data/raw/spectraquest
+for c in HB BF IRF ORF; do for r in 1000 1500 2000 2500; do
+  curl -fL -o ${c}_${r}_SR12800.mat "https://zenodo.org/records/22705165/files/${c}_${r}_SR12800.mat?download=1"
+done; done
+```
+
+## Own data (Phase 3 on)
 
 Recorded from the ESP32 + ADXL345 node by `src/record.py` into `data/own/`, one `.npz` per run:
 
