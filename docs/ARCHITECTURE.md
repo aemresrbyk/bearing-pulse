@@ -86,6 +86,6 @@ Numbers and caveats: [07-offline-diagnosis.md](07-offline-diagnosis.md#benchmark
 
 ## What it is not
 
-- **Not proven in the field.** The model has seen lab data with artificial defects. The firmware compiles but has not
-  run on a board yet.
+- **Not proven in the field.** The model has seen lab data with artificial defects. The firmware has run in an emulator,
+  not on a board.
 - **Not a safety device.** It gives a hint to a person. It must not start, stop or protect a machine.

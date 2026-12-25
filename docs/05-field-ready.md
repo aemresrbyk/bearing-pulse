@@ -1,6 +1,6 @@
 # Phase 5: Field-ready
 
-TLS and passwords work. Buffering, updates and self-recovery are written and compile, but need the board to be tested.
+TLS, passwords and buffering work, the last one tested in an ESP32 emulator. Updates and self-recovery need the board.
 
 ## Goal
 
@@ -26,14 +26,21 @@ Without protection, anyone on the network could read the data or publish a fake 
 Tested with the simulator in `--tls` mode (connects exactly like the ESP32 will): right password → data
 arrives; wrong or missing password → `not authorised`.
 
+The database only listens on the laptop itself and asks for a token. `scripts/stack.sh` creates it on the first start and
+hands it to the bridge and to Grafana.
+
 ### 15. Survive connection loss
 
-Every result is stored with the time it was measured and sent oldest first when the broker is back. The buffer holds 1024
-results, about 5.5 minutes. When it is full the oldest are dropped and counted, and the count is in the status message.
+Every result is stored with the time it was measured and sent oldest first when the broker is back. The node keeps it until
+the bridge confirms that it is in the database, because MQTT without confirmation can
+lose what was on the way when the link broke. The buffer holds 1024 results, about 5.5 minutes. When it is full the oldest are dropped and counted, and the count is in the status message.
 
 The network runs in its own task. In the first version it shared a loop with the analysis, and an attempt to reach a broker
 that is switched off can block for seconds, so the node would have lost measurements during exactly the outage the buffer
 was meant for.
+
+In the [emulator](../firmware/README.md#tested-in-the-emulator) a 5-minute outage cost no result. On the board,
+`python src/check_link.py --minutes 10` counts what is missing.
 
 The node also starts measuring before it has Wi-Fi or knows the time. Results carry the time since boot and get their real
 timestamp when they are sent.
@@ -56,13 +63,16 @@ the current first.
 | | |
 |---|---|
 | Broker rejects wrong / missing password | yes |
-| Data lost during a 5-minute outage | not measured |
+| Results lost in a 5-minute outage | 0 of 1079 in the emulator, board not measured |
 | Current draw (active / sleep) | not measured |
 | Estimated battery life | not measured |
 
 ## What went wrong
 
-See step 15: network and analysis in one loop. Found by reading the code, not by a test.
+- Network and analysis shared one loop (step 15). Found by reading the code.
+- The fallback for a missed sensor interrupt was slower than the sensor's FIFO. Found in the emulator.
+- Results on the way when the broker stopped could disappear unnoticed. One emulator run ended with results missing, the bridge
+  now confirms each one.
 
 ## Next
 

@@ -6,7 +6,7 @@ I built it to learn the whole chain, and to find out when the model is wrong.
 
 ![System overview](images/system.svg)
 
-**State, December 2026:** everything runs with a simulated node that replays recordings from a public dataset. The firmware compiles but has not run on a board yet, so there are no results from my own hardware below.
+**State, December 2026:** everything runs with a simulated node that replays recordings from a public dataset. The firmware also runs in an ESP32 emulator, where it survived a 5-minute broker outage without losing a result. It has not run on a real board yet, so there are no results from my own hardware below.
 
 ![Grafana dashboard](images/02-grafana.png)
 *The simulated node goes through normal, inner race, ball and outer race recordings. The model has seen these recordings in training, so this picture shows that the chain works and says nothing about accuracy.*
@@ -103,6 +103,7 @@ Tests:
 python tests/test_own.py      # recording, retraining, diagnosis. Synthetic signals, needs no dataset
 python tests/test_node.py     # result buffer, message format, bridge. Needs a C++ compiler
 python src/train_edge.py && python tests/test_edge.py     # C against Python. Needs the CWRU files
+python tests/test_emulator.py path/to/qemu-system-xtensa   # the whole firmware in an ESP32 emulator
 ```
 
 ## Where things are

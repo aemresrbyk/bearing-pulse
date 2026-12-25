@@ -307,7 +307,7 @@ Tested: inner race data → alert fired; normal data → it cleared.
 
 ### 3.3 The ESP32 program: `firmware/src/main.cpp`
 
-Written and compiled; the first real run waits for the board. Details: [firmware/README.md](../firmware/README.md).
+It runs in an ESP32 emulator, network included; the first run on a real board is still to come. Details: [firmware/README.md](../firmware/README.md).
 
 - **Reading the sensor:** SPI at 5 MHz, mode 3 (both from the datasheet). The ADXL345 is set to 3200 Hz,
   ±16 g, full resolution and **stream FIFO** mode: it keeps the newest 32 samples itself.
@@ -323,7 +323,8 @@ Written and compiled; the first real run waits for the board. Details: [firmware
   measure before it has Wi-Fi. The real time comes from an NTP server; it is also needed to check the broker
   certificate's dates.
 - **Connection loss (15):** every result goes into a ring buffer of 1024 (≈ 5.5 minutes) with the time it
-  was measured; when MQTT is back they are sent oldest first. Full buffer → the oldest are dropped and counted.
+  was measured; when MQTT is back they are sent oldest first. The bridge answers on
+  `bearingpulse/node1/ack` once a result is in the database, and only then the node deletes it. Full buffer → the oldest are dropped and counted.
 - **OTA (16):** new firmware over Wi-Fi with a password (`pio run -e ota -t upload`).
 - **Self-recovery:** a watchdog restarts the node when a task hangs for a minute. A sensor that stops answering is
   configured again.
@@ -350,6 +351,7 @@ Written and compiled; the first real run waits for the board. Details: [firmware
   peak; the script looks there and compares it with the noise around it. Weak evidence → it says the part is unclear.
 - **`src/benchmark.py`** runs the physics rule, two forests and a CNN on the same splits, and shows what happens when rule and
   forest have to agree.
+- **`src/check_link.py`** counts the windows that are missing in the database and shows the real sample rate.
 - **`src/validate.py`** runs the physics rule on two other machines without changing it: very good on one, poor on the other.
 
 Results: [07-offline-diagnosis.md](07-offline-diagnosis.md).
