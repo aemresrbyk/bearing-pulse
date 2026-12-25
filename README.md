@@ -31,7 +31,9 @@ flowchart LR
 
 Rotating machines fail slowly: bearings wear, rotors go out of balance. Vibration shows this long before a breakdown. The project walks the whole chain a monitoring system needs (**sensor → microcontroller → network → database → dashboard → model → alarm**) and asks the question most demos skip: **when does the model get it wrong?**
 
-Full walkthrough of every part (what, why, which file): [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
+- **What it is, why it is built this way, what each decision costs:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Walkthrough of every part and file:** [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
+- **Where it stands and what comes next:** [docs/ROADMAP.md](docs/ROADMAP.md)
 
 ## Phases
 
@@ -178,20 +180,14 @@ bearing-pulse/
 ├── grafana/               dashboard and alert rule, loaded from files
 ├── services/, scripts/    Mosquitto config, TLS setup, start/stop script
 ├── hardware/              wiring diagram, KiCad project (Phase 6)
-├── docs/                  one build log per phase + HOW-IT-WORKS
+├── docs/                  one build log per phase + ARCHITECTURE, HOW-IT-WORKS, ROADMAP
 ├── data/                  download notes (raw data is not committed)
 └── images/                plots and screenshots used in the docs
 ```
 
-## Next steps (hardware on its way)
+## Next steps
 
-- [x] Wiring diagram and SPI pin choice
-- [x] ESP32 firmware: ADXL345 over SPI, TLS MQTT, `bearing_edge` on the device, offline backlog, OTA; compiles, first run waits for the board ([firmware/](firmware/README.md))
-- [x] Scripts to record labelled data (normal / imbalance) and retrain on it, tested with the simulator
-- [x] Explainable offline diagnosis with an HTML report ([docs](docs/07-offline-diagnosis.md))
-- [x] Benchmark on the CWRU data: physics rule vs Random Forest vs CNN ([results](docs/07-offline-diagnosis.md#benchmark))
-- [ ] Add UniFault to that benchmark
-- [ ] KiCad schematic and layout (Phase 6)
+First: check the diagnosis on a second dataset, and run the firmware on the real board. Full list with the current state: [docs/ROADMAP.md](docs/ROADMAP.md)
 
 ## Author
 

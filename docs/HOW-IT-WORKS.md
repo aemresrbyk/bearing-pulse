@@ -337,7 +337,21 @@ Written and compiled; the first real run waits for the board. Details: [firmware
 
 ---
 
-## 4. Run it yourself
+## 4. Tools around the system
+
+- **`src/record.py`** saves labelled raw data from the node, one file per run. A lost packet starts a new segment,
+  because a gap inside a window would look like an impact.
+- **`src/train_own.py`** trains the edge model on those files. It holds out whole runs and whole fan speeds, never
+  single windows: neighbouring windows are nearly the same. Simulated data is refused for export.
+- **`src/diagnose.py`** checks one recording without any training. Geometry says where a damaged bearing should show a
+  peak; the script looks there and compares it with the noise around it. Weak evidence → it says the part is unclear.
+- **`src/benchmark.py`** runs the physics rule, two forests and a CNN on the same splits.
+
+Results: [07-offline-diagnosis.md](07-offline-diagnosis.md).
+
+---
+
+## 5. Run it yourself
 
 ```bash
 cd ~/Desktop/projects/bearing-pulse
@@ -351,9 +365,16 @@ python sim/node_sim.py --mode model --cycle --tls       # fake sensor (Ctrl+C to
 
 Open http://localhost:3000 → "Bearing Pulse" dashboard. When done: `scripts/stack.sh stop`.
 
+Grafana downloads its InfluxDB plugin the first time it starts, so that start needs internet and the dashboard shows
+errors for the first minute.
+
 ---
 
-## 5. Questions you may be asked
+## 6. Questions you may be asked
+
+**"Why did a bigger model not win?"**
+On a defect size it had never seen, the CNN scored the same as the forest with 17 features (66.7 %). Three envelope
+features tied to bearing geometry reached 81.5 %. With this little data, the right input mattered more than model size.
 
 **"Why envelope analysis?"**
 A bearing defect makes short impacts; the impacts ring the housing at kHz frequencies. A plain FFT

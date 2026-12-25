@@ -45,4 +45,5 @@ flowchart LR
 - **Not done: deep sleep.** It only makes sense for battery nodes that measure a few windows and sleep;
   this node runs continuously from USB. Current draw is measured on the hardware first.
 
-Build size today: RAM 31 %, flash 82 % of the default partition.
+Build size with espressif32 9.0.0 (Arduino core 4.0.0): RAM 32 %, flash 87 % of the default partition. This compiler version
+prints a few format-string warnings; they are harmless on the ESP32.
