@@ -2,6 +2,7 @@
 
     python src/diagnose.py data/raw/105.mat --fs 12000 --rpm 1797 --html report.html
     python src/diagnose.py data/raw/105.mat data/raw/130.mat --fs 12000 --rpm 1797    # several files: one line each
+    python src/diagnose.py data/raw/13[0-3].mat --fs 12000 --rpm 1760 --find-speed     # speed only roughly known
     python src/diagnose.py pump.csv --fs 25600 --rpm 1480 --balls 8 --ball-d 7.9 --pitch-d 34.5
 
 A classifier says "inner race, 0.91". This says why: which fault frequency the bearing geometry
@@ -30,6 +31,7 @@ TOLERANCE = 0.015     # balls slip a little, so real peaks sit up to 1-2 % off t
 STRONG = 150          # below this many times the noise floor the report does not name the damaged part.
                       # Set on CWRU, then checked unchanged on two other machines (src/validate.py):
                       # 547 blocks of 1 s, no wrong part named. The price is more "unclear" answers
+SPEED_LIMIT = 30      # plain noise stays below 10, CWRU recordings reach 36 and more
 P_LIMIT = 1e-4        # a peak this strong appears in plain noise less than once in 10 000 looks
 
 
@@ -57,6 +59,24 @@ def pick_band(fs, band=None):
         raise ValueError(f"at {fs:g} Hz there is no usable band above {lo:g} Hz: "
                          "the ringing that carries the fault frequency was not recorded")
     return lo, hi
+
+
+def find_speed(x, fs, rpm, span=0.04, harmonics=6):
+    """Shaft speed near `rpm`, read from the vibration itself. Returns rpm, or None if no speed stands out.
+
+    Every machine is slightly unbalanced or misaligned, so the plain spectrum has lines at 1x, 2x, 3x ... the shaft
+    speed. The speed whose multiples collect the most energy above the noise floor wins.
+    """
+    x = np.asarray(x, dtype=float).ravel()[: int(20 * fs)]
+    n = 4 * len(x)
+    P = np.abs(np.fft.rfft((x - x.mean()) * np.hanning(len(x)), n)) ** 2
+    df, guess = fs / n, rpm / 60
+    f = guess * np.linspace(1 - span, 1 + span, 801)
+    score = np.zeros(len(f))
+    for h in range(1, harmonics + 1):
+        a, b = int(h * guess * (1 - 1.5 * span) / df), int(h * guess * (1 + 1.5 * span) / df) + 2
+        score += np.log(np.maximum(np.interp(h * f, np.arange(a, b) * df, P[a:b]) / np.median(P[a:b]), 1))
+    return 60 * f[score.argmax()] if score.max() > SPEED_LIMIT else None
 
 
 def envelope_power(x, fs, band, seconds=1.0):
@@ -208,6 +228,7 @@ def main(argv=None):
     ap.add_argument("file", nargs="+")
     ap.add_argument("--fs", type=float, required=True, help="sample rate, Hz")
     ap.add_argument("--rpm", type=float, required=True, help="shaft speed")
+    ap.add_argument("--find-speed", action="store_true", help="--rpm is only approximate (4 %%): read it from the signal")
     ap.add_argument("--key", help=".mat / .npz variable, or .csv column number (from 0)")
     ap.add_argument("--balls", type=int, default=bearing.N_BALLS, help="default bearing: SKF 6205 (CWRU)")
     ap.add_argument("--ball-d", type=float, default=bearing.BALL_D, help="same unit as --pitch-d")
@@ -216,27 +237,38 @@ def main(argv=None):
     ap.add_argument("--band", type=float, nargs=2, metavar=("LOW", "HIGH"), help="resonance band, Hz")
     ap.add_argument("--html", help="write a self-contained report")
     a = ap.parse_args(argv)
-    freqs = fault_freqs(a.rpm, a.balls, a.ball_d, a.pitch_d, a.angle)
+
+    def prepare(name):
+        x, rpm = read_signal(name, a.key), a.rpm
+        if a.find_speed:
+            rpm = find_speed(x, a.fs, rpm)
+            if rpm is None:
+                raise ValueError(f"no shaft speed stands out near {a.rpm:g} rpm: measure it and leave out --find-speed")
+        return x, rpm, fault_freqs(rpm, a.balls, a.ball_d, a.pitch_d, a.angle)
+
     if len(a.file) > 1:
         if a.html:
             ap.error("--html works with one file")
         for name in a.file:             # one unreadable file must not stop the rest
             try:
-                print(f"{Path(name).name:<28}{one_line(*diagnose(read_signal(name, a.key), a.fs, freqs, a.band)[:2])}")
+                x, rpm, freqs = prepare(name)
+                print(f"{Path(name).name:<28}{one_line(*diagnose(x, a.fs, freqs, a.band)[:2])}  at {rpm:.0f} rpm")
             except (ValueError, KeyError, OSError) as e:
                 print(f"{Path(name).name:<28}error: {e}")
         return
     try:
-        x = read_signal(a.file[0], a.key)
+        x, rpm, freqs = prepare(a.file[0])
         verdict, ev, spec = diagnose(x, a.fs, freqs, a.band)
     except (ValueError, KeyError, OSError) as e:
         raise SystemExit(f"error: {e}")
+    if a.find_speed:
+        print(f"shaft speed read from the signal: {rpm:.0f} rpm")
     print(explain(verdict, ev, len(x) / a.fs))
     for e in ev:
         print(f"  {e.fault:<6} {FAULTS[e.fault]:<6} predicted {e.expected:6.1f} Hz, found {e.found:6.1f} Hz, "
               f"{e.ratio:7.1f}x noise, p {_p(e.p)}")
     if a.html:
-        write_html(a.html, Path(a.file[0]).name, x, a.fs, a.rpm, verdict, ev, spec)
+        write_html(a.html, Path(a.file[0]).name, x, a.fs, round(rpm, 1), verdict, ev, spec)
         print(f"wrote {a.html}")
 
 

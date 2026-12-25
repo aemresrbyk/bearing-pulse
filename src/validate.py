@@ -51,11 +51,17 @@ def judge(truth, verdict, ratio):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--find-speed", action="store_true", help="read the shaft speed from each recording")
     ap.add_argument("--files", action="store_true", help="one line per recording")
     args = ap.parse_args(argv)
     for name, source in (("MFPT", mfpt), ("SpectraQuest", spectraquest)):
         total, recordings = {}, {}
         for stem, truth, x, fs, rpm, geometry in source():
+            if args.find_speed:
+                found = diagnose.find_speed(x, fs, rpm)
+                if args.files:
+                    print(f"  {stem}: nominal {rpm:.0f}, found {found and round(found, 1)} rpm")
+                rpm = found or rpm
             freqs, n, got = diagnose.fault_freqs(rpm, **geometry), int(fs), dict.fromkeys(ANSWERS, 0)
             best = []
             for i in range(0, len(x) - n + 1, n):

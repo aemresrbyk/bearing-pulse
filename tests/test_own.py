@@ -98,6 +98,11 @@ def test_diagnose(tmp):
     assert weak == "outer" and ev[0].ratio < diagnose.STRONG and "too weak to name" in diagnose.explain(weak, ev, 10)
     # wrong shaft speed must not produce a confident answer for the wrong part
     assert diagnose.diagnose(defect(freqs["outer"]), 12000, diagnose.fault_freqs(1500))[0] is None
+    # shaft speed from the signal: found within 0.1 % when there is a line, refused in plain noise
+    t = np.arange(120000) / 12000
+    shaft = sum(np.sin(2 * np.pi * h * 1740 / 60 * t + h) for h in (1, 2, 3)) + rng.normal(size=len(t))
+    assert abs(diagnose.find_speed(shaft, 12000, 1790) / 1740 - 1) < 1e-3
+    assert not any(diagnose.find_speed(rng.normal(size=120000), 12000, 1790) for _ in range(100))
     for bad in (np.zeros(12000), np.ones(100), np.full(12000, np.nan)):
         try:
             diagnose.diagnose(bad, 12000, freqs)

@@ -11,8 +11,12 @@ python src/diagnose.py data/raw/105.mat --fs 12000 --rpm 1797 --html report.html
 ```
 
 It reads `.mat`, `.npy`, `.npz` and `.csv`. The HTML report is one file with its plots inside. Given several files it prints
-one line for each. The shaft speed has to be right: CWRU file 133 turns at 1730 rpm, and with 1797 the answer becomes
-"part unclear".
+one line for each.
+
+The shaft speed has to be right: CWRU file 133 turns at 1725 rpm, and with 1797 the answer becomes "part unclear". If the
+speed is only known within 4 %, `--find-speed` reads it from the signal. It looks for the speed whose multiples 1x to 6x stand
+out most in the plain spectrum. On all 22 CWRU recordings, starting from 1760 rpm each time, it was within 0.1 % of the
+speed given in the data. On MFPT no such lines are strong enough, and it says so instead of guessing.
 
 ## How it decides
 
@@ -117,7 +121,9 @@ limit stayed as they were set on CWRU. Blocks of 1 s:
 43 % of the healthy blocks means that answer can't be used as an alarm. I looked at the envelope spectra afterwards to see why:
 
 - The outer race peak is at 3.02 to 3.04 times the shaft speed, the geometry predicts 3.09. That is 1.5 to 2 % off, and the rule
-  looks only 1.5 % to each side. Slip, a shaft slower than its nominal speed or rounded dimensions could each explain it.
+  looks only 1.5 % to each side. The shaft speed is not the reason: `--find-speed` finds it within 0.3 % of the nominal value,
+  and using it changes almost nothing (63 instead of 62 inner race blocks, outer race still none). Slip or rounded
+  dimensions are left.
 - 3.0 times the shaft speed is also the third shaft harmonic, which is strong on this rig even with a healthy bearing.
 - The ball recordings have their strongest peak at 0.76 times the shaft speed, which is twice the cage frequency. The rule
   doesn't look there.
