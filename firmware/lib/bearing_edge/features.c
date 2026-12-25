@@ -10,6 +10,21 @@
 // Working buffers are static: 8 kB that would otherwise sit on the ESP32 task stack.
 static float re[N], im[N];
 
+// cos, sin and the Hann window are computed once. The ESP32 has no hardware for double precision, so
+// calling cos() and sin() for all 5120 butterflies of every window would waste most of the time budget.
+static float tw_re[N / 2], tw_im[N / 2], hann[N];
+
+static void tables(void) {
+    static int ready = 0;
+    if (ready) return;
+    for (int k = 0; k < N / 2; k++) {
+        tw_re[k] = (float)cos(-2 * M_PI * k / N);
+        tw_im[k] = (float)sin(-2 * M_PI * k / N);
+    }
+    for (int i = 0; i < N; i++) hann[i] = (float)(0.5 - 0.5 * cos(2 * M_PI * i / (N - 1)));  // like np.hanning
+    ready = 1;
+}
+
 // In-place iterative radix-2 FFT (N must be a power of two).
 static void fft(float *xr, float *xi) {
     for (int i = 1, j = 0; i < N; i++) {             // bit-reversal permutation
@@ -22,10 +37,9 @@ static void fft(float *xr, float *xi) {
         }
     }
     for (int len = 2; len <= N; len <<= 1) {         // butterflies
-        double ang = -2 * M_PI / len;
         for (int i = 0; i < N; i += len) {
             for (int k = 0; k < len / 2; k++) {
-                float wr = (float)cos(ang * k), wi = (float)sin(ang * k);
+                float wr = tw_re[k * (N / len)], wi = tw_im[k * (N / len)];
                 float ur = xr[i + k], ui = xi[i + k];
                 float vr = xr[i + k + len / 2] * wr - xi[i + k + len / 2] * wi;
                 float vi = xr[i + k + len / 2] * wi + xi[i + k + len / 2] * wr;
@@ -56,9 +70,10 @@ void be_features(const float *x, float *out) {
     out[2] = (float)(peak / rms);
     out[3] = (float)(m4 / (m2 * m2) - 3);
 
-    // Spectrum: Hann window (symmetric, like np.hanning), FFT, power in 8 equal bands without DC.
+    // Spectrum: Hann window, FFT, power in 8 equal bands without DC.
+    tables();
     for (int i = 0; i < N; i++) {
-        re[i] = x[i] * (float)(0.5 - 0.5 * cos(2 * M_PI * i / (N - 1)));
+        re[i] = x[i] * hann[i];
         im[i] = 0;
     }
     fft(re, im);
