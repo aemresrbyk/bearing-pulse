@@ -69,6 +69,8 @@ These numbers come from CWRU recordings converted to what an ADXL345 would measu
 
 ESP32 DevKit, ADXL345 breakout (GY-291), 80 mm fan with its own 12 V supply. Parts and prices: [BOM.md](BOM.md)
 
+**[Build guide](docs/BUILD.md):** every step from the first USB connection to the trained fan model, with all connections and the reason for each.
+
 ![Wiring](hardware/02-wiring.svg)
 
 The carrier board is designed in KiCad and passes the design rule check. It has not been built. [Board files](hardware/)

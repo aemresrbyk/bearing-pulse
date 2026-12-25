@@ -82,7 +82,7 @@ bearing should show a peak, and reports whether there is one.
 - **Physics and learning fail in different places,** so I let them check each other. On CWRU no wrong answer was left, and many
   became "not sure".
 
-Numbers and caveats: [07-offline-diagnosis.md](07-offline-diagnosis.md#benchmark), [README](../README.md#limitations).
+Numbers and caveats: [07-offline-diagnosis.md](07-offline-diagnosis.md#benchmark), [README](../README.md#limits).
 
 ## What it is not
 

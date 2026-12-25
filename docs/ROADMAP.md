@@ -14,11 +14,13 @@ Last updated 25 December 2026.
 
 ## Next, with hardware
 
+How to do each of these: [build guide](BUILD.md)
+
 - [ ] Flash the `nosensor` build and see the board on the dashboard
 - [ ] Wire the sensor and go through [the first-run list](../firmware/README.md#first-run-on-the-board)
 - [ ] Record normal and unbalanced fan runs: 3 voltages × 2 labels × 3 sessions, labels alternating
 - [ ] Train on them and look at "leave one speed out" first
-- [ ] Switch the router off for 5 minutes and count what is lost (`src/check_link.py`)
+- [ ] Switch the router off for 3 minutes and count what is lost (`src/check_link.py`)
 - [ ] Update over Wi-Fi, measure the current
 - [ ] Measure the DevKit's row spacing, build the board on perfboard, compare it with the breadboard
 

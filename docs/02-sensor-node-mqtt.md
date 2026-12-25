@@ -13,6 +13,8 @@ Build my own vibration sensor node and stream live data to a dashboard on my lap
 
 ### 7. Wire the sensor
 
+The full procedure is in the [build guide](BUILD.md).
+
 ![wiring diagram](../hardware/02-wiring.svg)
 
 | ADXL345 (GY-291) | ESP32 | Signal |
