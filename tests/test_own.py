@@ -91,6 +91,9 @@ def test_diagnose(tmp):
               for s in (1, 5)}
     print(f"diagnose: 30/30 synthetic defects right, false alarms in 300 noise signals: {alarms} (key = seconds)")
     assert max(alarms.values()) <= 3
+    # a weak defect may be detected, but the text must not name the part as if it were certain
+    weak, ev, _ = diagnose.diagnose(defect(freqs["outer"], level=0.45), 12000, freqs)
+    assert weak == "outer" and ev[0].ratio < diagnose.STRONG and "too weak to name" in diagnose.explain(weak, ev, 10)
     # wrong shaft speed must not produce a confident answer for the wrong part
     assert diagnose.diagnose(defect(freqs["outer"]), 12000, diagnose.fault_freqs(1500))[0] is None
     for bad in (np.zeros(12000), np.ones(100), np.full(12000, np.nan)):

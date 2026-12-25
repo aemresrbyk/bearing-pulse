@@ -1,6 +1,6 @@
 # Offline diagnosis that shows its reasons
 
-**Status:** Code done and tested on synthetic signals · benchmark on CWRU data not run yet
+**Status:** Code done · benchmark run on CWRU data · UniFault not run yet
 
 ## Goal
 
@@ -30,7 +30,7 @@ bearing, so a harmonic alone can point to the wrong part.
 - **Sample rate too low.** At the ADXL345's 3200 Hz the ringing was never recorded, so it stops with an error.
 - **No peak:** it says "no signature found", not "healthy".
 
-## Tested so far (synthetic signals, `tests/test_own.py`)
+## Tests (synthetic signals, `tests/test_own.py`)
 
 | | |
 |---|---|
@@ -45,10 +45,41 @@ These show the code does what it should. They are not an accuracy: real machines
 [`src/benchmark.py`](../src/benchmark.py) compares this rule with a Random Forest (17 features, or only the 3
 envelope features), a small CNN and UniFault on the same CWRU splits: one motor load held out, then one defect size held out.
 
-| Held out | Physics | RF 17 | RF envelope | CNN | UniFault, scratch | UniFault, pretrained* |
-|---|---|---|---|---|---|---|
-| Load | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
-| Defect size | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+Mean of the per-class accuracies, one training seed. Always answering one class scores 25 %.
+
+| Held out | Physics (no training) | RF 17 | RF envelope | CNN |
+|---|---|---|---|---|
+| Load, mean of 0-3 HP | 74.3 % | 100 % | 100 % | 100 % |
+| Defect size 0.007" | 75.0 % | 100 % | 94.4 % | 100 % |
+| Defect size 0.014" | 50.0 % | 50.0 % | 50.0 % | 50.0 % |
+| Defect size 0.021" | 80.6 % | 50.0 % | **100 %** | 50.0 % |
+| Defect size, mean | 68.5 % | 66.7 % | **81.5 %** | 66.7 % |
+
+UniFault has not been run yet.
+
+**What the physics rule gets right, in 1 s blocks over all loads and sizes:**
+
+| True condition | Right | What it said otherwise |
+|---|---|---|
+| Inner race | 55 / 55 | |
+| Outer race | 45 / 54 | all 9 misses are the 0.014" recording |
+| Normal | 30 / 31 | one false alarm |
+| Ball | **2 / 54** | 30 "no signature", 22 the wrong part |
+
+What I take from it:
+
+- **100 % under a new load is the easy test.** The same damaged bearings appear in training and test, only the
+  load differs. A new defect size means a bearing the model has never seen, and there every method drops.
+- **The CNN did no better than the forest on 17 features.** Three envelope features tied to bearing geometry carried
+  over best. The choice of features mattered more than the size of the model.
+- **Physics and learning fail in different places.** On the 0.014" inner race fault both forests said "ball" in 9 of 9
+  blocks, while the physics rule was right in 9 of 9, because the BPFI peak is there and very strong.
+- **The physics rule can't see ball faults here.** Worse, it sometimes named another part. Its wrong answers were
+  at most 62x the noise floor and all but two right ones at least 252x, so the report now says "damaged part unclear"
+  below 150x. That limit was chosen after seeing these results and needs a check on another machine. The table above
+  scores the plain rule without it.
+- **Small sample.** Each defect size has one recording per fault. One recording that goes wrong moves a score by
+  25 points, so differences of that size are hints, not proof.
 
 ### * Why UniFault gets an asterisk
 

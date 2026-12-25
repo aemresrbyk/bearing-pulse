@@ -26,6 +26,9 @@ WHY = {
     "ball": "a damaged ball hits both races once per spin, so it clicks at twice its spin frequency",
 }
 TOLERANCE = 0.015     # balls slip a little, so real peaks sit up to 1-2 % off the formula
+STRONG = 150          # below this many times the noise floor the report does not name the damaged part.
+                      # Set after looking at CWRU (wrong answers: up to 62x, right ones: 252x and more, two
+                      # exceptions), so it still needs checking on data from another machine
 P_LIMIT = 1e-4        # a peak this strong appears in plain noise less than once in 10 000 looks
 
 
@@ -103,6 +106,11 @@ def explain(verdict, ev, seconds):
         return (f"No bearing fault signature found in {seconds:.1f} s of signal. The strongest candidate, "
                 f"{FAULTS[top.fault]}, is only {top.ratio:.1f}x the noise floor. This does not prove the bearing "
                 "is healthy: early, very severe or differently shaped damage can lack this signature.")
+    if top.ratio < STRONG:
+        return (f"Something repeats in the vibration, but it is too weak to name the damaged part. The strongest "
+                f"candidate is {FAULTS[verdict]} at {top.found:.1f} Hz, {top.ratio:.0f}x the noise floor. On the CWRU test "
+                "data, answers this weak were nearly always wrong about the part, most often because a ball was "
+                "damaged. Inspect the bearing or measure again.")
     return (f"Signature of a defect on the {verdict + (' race' if verdict != 'ball' else '')}. The bearing geometry "
             f"predicts clicks at {top.expected:.1f} Hz ({FAULTS[verdict]}); the envelope spectrum has a peak at "
             f"{top.found:.1f} Hz, {top.ratio:.0f}x the noise floor. Reason: {WHY[verdict]}.")
@@ -143,7 +151,8 @@ def write_html(path, name, x, fs, rpm, verdict, ev, spectrum):
     rows = "".join(
         f"<tr><td>{e.fault}</td><td>{FAULTS[e.fault]}</td><td>{e.expected:.1f}</td><td>{e.found:.1f}</td>"
         f"<td>{e.ratio:.1f}x</td><td>{_p(e.p)}</td><td>{e.harmonics[0]:.1f}x, {e.harmonics[1]:.1f}x</td></tr>" for e in ev)
-    title = "No fault signature found" if verdict is None else f"Fault signature: {verdict}"
+    title = ("No fault signature found" if verdict is None else
+             f"Fault signature: {verdict}" if ev[0].ratio >= STRONG else "Weak signature, damaged part unclear")
     Path(path).write_text(f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>{html.escape(title)}</title><style>

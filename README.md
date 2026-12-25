@@ -83,7 +83,7 @@ The drop from 100 % to 83 % is the price of the sensor's bandwidth, not a bug. O
 
 ### Limitations
 
-- **0.014" defects stay hard (~37 % for every feature set).** In these recordings the outer race fault shows no dominant BPFO peak and the ball fault no clear 2×BSF peak; Smith & Randall's CWRU benchmark (2015) also flags several as not clearly diagnosable. No model can learn a signature that isn't in the signal.
+- **0.014" defects stay hard (~37 % for every feature set).** In these recordings the outer race fault shows no dominant BPFO peak and the ball fault no clear 2×BSF peak; Smith & Randall's CWRU benchmark (2015) also flags several as not clearly diagnosable. No model can learn a signature that isn't in the signal. The 0.014" inner race fault is different: its BPFI peak is strong and the untrained [physics rule](docs/07-offline-diagnosis.md) finds it, but the trained forests call it a ball fault.
 - **Ball faults are the weakest class:** a spinning ball only sometimes hits the defect against a race, so its envelope peak is weak.
 - **Confidence is the warning sign:** with all features, no wrong prediction on 0.021" had confidence above 0.5 (vs 0.98 in-distribution). Under load change, confidence dropped 0.98 → 0.84 before any error. That is why the device sends its confidence with every prediction.
 - **One rig, seeded faults:** CWRU faults were made by electro-discharge machining on one test rig. Real machines add noise, varying speed and gradual wear, so 100 % here is not a field accuracy.
@@ -189,7 +189,8 @@ bearing-pulse/
 - [x] ESP32 firmware: ADXL345 over SPI, TLS MQTT, `bearing_edge` on the device, offline backlog, OTA; compiles, first run waits for the board ([firmware/](firmware/README.md))
 - [x] Scripts to record labelled data (normal / imbalance) and retrain on it, tested with the simulator
 - [x] Explainable offline diagnosis with an HTML report ([docs](docs/07-offline-diagnosis.md))
-- [ ] Run the method benchmark on the CWRU data and write up the result (`python src/benchmark.py`)
+- [x] Benchmark on the CWRU data: physics rule vs Random Forest vs CNN ([results](docs/07-offline-diagnosis.md#benchmark))
+- [ ] Add UniFault to that benchmark
 - [ ] KiCad schematic and layout (Phase 6)
 
 ## Author
