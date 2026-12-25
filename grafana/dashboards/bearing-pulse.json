@@ -51,19 +51,24 @@
          "index": 0
         },
         "inner": {
-         "text": "FAULT \u00b7 inner race",
+         "text": "FAULT · inner race",
          "color": "red",
          "index": 1
         },
         "outer": {
-         "text": "FAULT \u00b7 outer race",
+         "text": "FAULT · outer race",
          "color": "red",
          "index": 2
         },
         "ball": {
-         "text": "FAULT \u00b7 ball",
+         "text": "FAULT · ball",
          "color": "red",
          "index": 3
+        },
+        "imbalance": {
+         "text": "FAULT · imbalance",
+         "color": "red",
+         "index": 4
         }
        }
       }
@@ -163,6 +168,9 @@
         },
         "ball": {
          "color": "purple"
+        },
+        "imbalance": {
+         "color": "red"
         }
        }
       }
@@ -193,7 +201,7 @@
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "g",
+     "unit": "accG",
      "custom": {
       "lineWidth": 1,
       "fillOpacity": 10
@@ -233,7 +241,7 @@
       "properties": [
        {
         "id": "unit",
-        "value": "g"
+        "value": "accG"
        }
       ]
      },
@@ -273,6 +281,83 @@
      "query": "SELECT \"band0\", \"band1\", \"band2\", \"band3\", \"band4\", \"band5\", \"band6\", \"band7\" FROM \"features\", \"model\" WHERE $timeFilter"
     }
    ]
+  },
+  {
+   "type": "stat",
+   "title": "Node health",
+   "description": "Sent by the node every 10 s. Results lost, windows dropped and sensor restarts count from boot and should stay 0.",
+   "gridPos": {
+    "x": 0,
+    "y": 22,
+    "w": 24,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "table",
+     "query": "SELECT last(\"uptime_s\") AS \"uptime\", last(\"backlog\") AS \"waiting to be sent\", last(\"results_lost\") AS \"results lost\", last(\"windows_dropped\") AS \"windows dropped\", last(\"sensor_restarts\") AS \"sensor restarts\" FROM \"status\" WHERE $timeFilter"
+    }
+   ],
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^(?!Time$).*/"
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "uptime"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "s"
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "text",
+           "value": null
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   }
   }
  ]
 }

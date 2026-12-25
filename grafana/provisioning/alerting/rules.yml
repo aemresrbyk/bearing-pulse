@@ -11,7 +11,7 @@ groups:
         title: Bearing fault
         condition: C
         for: 30s
-        noDataState: OK          # node offline is a different problem; don't call it a fault
+        noDataState: OK          # a silent node has its own rule below
         execErrState: Error
         labels:
           severity: warning
@@ -36,3 +36,35 @@ groups:
               type: threshold
               expression: B
               conditions: [{ evaluator: { type: gt, params: [0.5] } }]
+
+      # Status messages per minute (normally 6), for every node that reported in the last hour. After an hour the rule gives up,
+      # so a node that was switched off on purpose doesn't alarm forever.
+      - uid: node-silent
+        title: Node silent
+        condition: C
+        for: 30s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.node }}: no status message for a minute"
+        data:
+          - refId: A
+            datasourceUid: influx
+            relativeTimeRange: { from: 3600, to: 0 }
+            model:
+              refId: A
+              rawQuery: true
+              resultFormat: time_series
+              query: SELECT count("uptime_s") FROM "status" WHERE $timeFilter GROUP BY time(1m), "node" fill(0)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions: [{ evaluator: { type: lt, params: [1] } }]

@@ -51,7 +51,7 @@ def main():
     if args.condition not in signals:
         ap.error(f"--source {args.source} has only: {', '.join(signals)}")
 
-    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sim-{args.node}")
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sim-{args.node}-{args.mode}")
     port = 1883
     if args.tls:   # connect the way the ESP32 will: port 8883, verify the broker with our CA, log in
         root = Path(__file__).resolve().parent.parent
@@ -64,7 +64,7 @@ def main():
 
     order = list(signals) if args.cycle else [args.condition]
     step = BATCH if args.mode == "raw" else edge.WINDOW
-    start, sent_bytes, k = time.time(), 0, 0
+    start, sent_bytes, k, last_status = time.time(), 0, 0, 0.0
     while time.time() - start < args.seconds:
         cond = order[int((time.time() - start) // args.period) % len(order)]
         x = signals[cond]
@@ -82,6 +82,11 @@ def main():
         client.publish(f"bearingpulse/{args.node}/{args.mode}", payload, qos=0)
         sent_bytes += len(payload)
         k += 1
+        if time.time() - last_status > 10:            # the same health message as the firmware
+            last_status = time.time()
+            client.publish(f"bearingpulse/{args.node}/status", json.dumps(
+                {"t": time.time_ns(), "uptime_s": int(time.time() - start), "backlog": 0, "results_lost": 0,
+                 "windows_dropped": 0, "sensor_restarts": 0}))
         time.sleep(max(0, start + k * step / FS - time.time()))   # real-time pacing
     rate = sent_bytes / (time.time() - start)
     print(f"{args.mode}: {k} messages, {rate / 1000:.1f} kB/s")

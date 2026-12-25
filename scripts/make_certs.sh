@@ -13,5 +13,5 @@ openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" -keyout "$D/server.key
 openssl x509 -req -in "$D/server.csr" -CA "$D/ca.crt" -CAkey "$D/ca.key" -CAcreateserial -days 825 \
   -extfile <(echo "subjectAltName=$SAN") -out "$D/server.crt" 2>/dev/null
 rm -f "$D/passwd"; touch "$D/passwd"; chmod 600 "$D/passwd"
-/opt/homebrew/bin/mosquitto_passwd -b "$D/passwd" "$MQTT_USER" "$MQTT_PASSWORD"
+mosquitto_passwd -b "$D/passwd" "$MQTT_USER" "$MQTT_PASSWORD"
 echo "certs + password file in $D (SAN: $SAN); credentials in .env"
