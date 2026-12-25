@@ -22,13 +22,15 @@ LIB = ROOT / ".local" / "libbearing_edge.so"
 FS = 3200            # ADXL345 maximum output data rate (Hz)
 WINDOW = 1024        # 0.32 s ≈ 9.6 shaft revolutions at 1797 rpm; power of 2 for the FFT; 4 kB of floats
 N_BANDS = 8          # 0-1600 Hz in 200 Hz bands
-LSB_G, RANGE_G = 0.0039, 16
+# The register counts in 3.9 mg, but at 3200 Hz the lowest bit is always 0 (datasheet rev. A, p. 31),
+# so the real step is twice that.
+LSB_G, RANGE_G = 0.0078, 16
 FEATURE_NAMES = ["rms", "peak", "crest", "kurtosis"] + [f"band{i}" for i in range(N_BANDS)]
 CLASSES = ["normal", "inner", "ball", "outer"]   # what the CWRU model is trained on
 
 
 def adxl345(x12k):
-    """What the ADXL345 would have measured: 12 kHz -> 3200 Hz, clipped to ±16 g, 3.9 mg steps."""
+    """What the ADXL345 would have measured: 12 kHz -> 3200 Hz, clipped to ±16 g, 7.8 mg steps."""
     x = signal.resample_poly(x12k, 4, 15)          # 12000 * 4 / 15 = 3200, anti-aliased
     return np.round(np.clip(x, -RANGE_G, RANGE_G) / LSB_G) * LSB_G
 

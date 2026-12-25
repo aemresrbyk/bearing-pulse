@@ -2,7 +2,7 @@
 
     python src/train_edge.py
 
-The training data is CWRU passed through an ADXL345 model (3200 Hz, ±16 g, 3.9 mg steps).
+The training data is CWRU passed through an ADXL345 model (3200 Hz, ±16 g, 7.8 mg steps).
 src/train_own.py does the same job on data recorded from my own node and reuses export() below.
 """
 import sys
@@ -90,7 +90,7 @@ int be_predict(const float *feat, float *prob) {{
 
 if __name__ == "__main__":
     data = {load: dataset([load]) for load in range(4)}
-    # Honest estimate: leave one load out. Training on 0 HP only gave 74 / 80 / 47 % on 1 / 2 / 3 HP —
+    # Honest estimate: leave one load out. Training on 0 HP only gave 74 / 80 / 47 % on 1 / 2 / 3 HP:
     # at 3200 Hz the fault signature is weaker and load changes matter more than at 12 kHz.
     accs = []
     for held in range(4):
