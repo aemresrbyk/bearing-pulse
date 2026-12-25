@@ -86,7 +86,7 @@ def main():
             last_status = time.time()
             client.publish(f"bearingpulse/{args.node}/status", json.dumps(
                 {"t": time.time_ns(), "uptime_s": int(time.time() - start), "backlog": 0, "results_lost": 0,
-                 "windows_dropped": 0, "sensor_restarts": 0}))
+                 "windows_dropped": 0, "fifo_overflows": 0, "sensor_restarts": 0}))
         time.sleep(max(0, start + k * step / FS - time.time()))   # real-time pacing
     rate = sent_bytes / (time.time() - start)
     print(f"{args.mode}: {k} messages, {rate / 1000:.1f} kB/s")

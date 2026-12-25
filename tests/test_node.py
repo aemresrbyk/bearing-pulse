@@ -12,10 +12,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "bridge")]
+import check_link  # noqa: E402
 import edge  # noqa: E402
 import mqtt_to_influx as bridge  # noqa: E402
 
 PROGRAM = r"""
+#include <assert.h>
 #include "node_core.h"
 int main() {
   Result memory[4];
@@ -23,19 +25,33 @@ int main() {
   b.begin(memory, 4);
   for (int i = 0; i < 10; i++) {                   // 10 results into 4 places: 6 oldest must go
     Result r = {};
-    r.us = i * 320000LL;
+    r.ns = 1800000000000000000LL + i * 320000000LL;
     for (int k = 0; k < BE_N_FEAT; k++) r.f[k] = -1.234567e-5f * (k + 1);
     r.label = i % BE_N_CLASS;
     r.conf = 0.5f;
     if (i == 9) r.f[3] = NAN;
     b.push(r);
   }
+  assert(b.size() == 4 && b.lost == 6 && b.oldest() == 6 && !b.get(5) && !b.get(10));
+
+  Sender s;
+  uint32_t seq;
+  s.restart(b, 0);
+  for (uint32_t want = 6; want < 10; want++) { assert(s.pick(b, 100, &seq) && seq == want); s.sent(); }
+  assert(!s.pick(b, 200, &seq));                   // all on the way
+  b.confirm(7);
+  s.confirmed(5000);
+  assert(b.size() == 2 && b.oldest() == 8);
+  assert(!s.pick(b, 14000, &seq));                 // still waiting for 8 and 9
+  assert(s.pick(b, 15100, &seq) && seq == 8);      // no answer for 10 s: again from the oldest
+  b.confirm(3);                                    // late answer: nothing happens
+  assert(b.size() == 2);
+
   char msg[512], tiny[40];
-  printf("%d %u %d\n", b.size(), (unsigned)b.lost, resultJson(tiny, sizeof tiny, b.oldest(), 0));
-  while (b.size()) {
-    if (resultJson(msg, sizeof msg, b.oldest(), 1800000000000000000LL) < 0) return 1;
+  assert(resultJson(tiny, sizeof tiny, *b.get(8), 1, 8, 8) == -1);
+  for (uint32_t i = 8; i < 10; i++) {
+    if (resultJson(msg, sizeof msg, *b.get(i), 77, i, b.oldest()) < 0) return 1;
     puts(msg);
-    b.pop();
   }
 }
 """
@@ -69,6 +85,9 @@ def test_bridge():
         bridge.write = fail(urllib.error.HTTPError("", 503, "", {}, io.BytesIO()))
         bridge.flush()
         assert bridge.pending == ["a", "b"]
+        bridge.write = fail(urllib.error.HTTPError("", 401, "", {}, io.BytesIO()))      # wrong token: not the data's fault
+        bridge.flush()
+        assert bridge.pending == ["a", "b"]
         bridge.write = sent.extend
         bridge.flush()
         assert sent == ["a", "b"] and not bridge.pending
@@ -87,18 +106,54 @@ def test_bridge():
     print("bridge: retries when the database is down, drops what it refuses")
 
 
+def test_confirm():
+    """The bridge confirms only what is stored and only up to the first gap."""
+    r = bridge.Received()
+    for seq, last in ((5, 5), (6, 6), (8, 6), (9, 6), (7, 7), (8, 8), (6, 8)):
+        r.add(1, seq, 5)
+        assert r.last == last, (seq, r.last)
+    r.add(1, 21, 20)                                 # the node dropped 9 to 19 itself
+    assert r.last == 19
+    r.add(2, 0, 0)                                   # node restarted
+    assert (r.boot, r.last) == (2, 0)
+
+    answers, real = [], bridge.write
+    message = type("M", (), {"topic": "bearingpulse/n/model", "payload": b'{"t":1,"boot":3,"seq":0,"oldest":0,"label":"normal"}'})
+    bridge.publish = lambda topic, text: answers.append((topic, json.loads(text)))
+    try:
+        bridge.write = lambda lines: (_ for _ in ()).throw(ConnectionRefusedError())
+        bridge.on_message(None, None, message)
+        bridge.flush()
+        assert not answers                           # not in the database, so no answer
+        bridge.write = lambda lines: None
+        bridge.flush()
+        assert answers == [("bearingpulse/n/ack", {"boot": 3, "seq": 0})]
+        bridge.keep(["x"] * (bridge.MAX_PENDING + 1), "test")          # thrown away, so no longer confirmed
+        assert not bridge.received
+        bridge.pending.clear()
+    finally:
+        bridge.write, bridge.publish = real, None
+
+
+def test_check_link():
+    t = [i * 321_000_000 for i in range(100) if not 40 <= i < 50]            # 10 windows missing, clock 0.3 % off
+    expected, arrived, step, gaps = check_link.analyse(t)
+    assert (expected, arrived) == (100, 90) and abs(step - 0.321) < 1e-9 and gaps == [(39 * 321_000_000, 10)]
+
+
 if __name__ == "__main__":
     test_bridge()
-    head, *lines = run()
-    assert head == "4 6 -1", head                                     # kept, lost, "did not fit"
-    msgs = [json.loads(line) for line in lines]                       # every line is valid JSON
-    assert [m["t"] for m in msgs] == [1_800_000_000_000_000_000 + i * 320_000_000 for i in range(6, 10)]
+    test_check_link()
+    test_confirm()
+    msgs = [json.loads(line) for line in run()]                       # every line is valid JSON
+    assert [m["t"] for m in msgs] == [1_800_000_000_000_000_000 + i * 320_000_000 for i in (8, 9)]
     classes = edge.model_classes()
-    assert [m["label"] for m in msgs] == [classes[i % len(classes)] for i in range(6, 10)]
-    assert set(msgs[0]) == {"t", *edge.FEATURE_NAMES, "label", "confidence"}      # same keys as the simulator
+    assert [m["label"] for m in msgs] == [classes[i % len(classes)] for i in (8, 9)]
+    assert set(msgs[0]) == {"t", "boot", "seq", "oldest", *edge.FEATURE_NAMES, "label", "confidence"}
     assert abs(msgs[0]["rms"] + 1.234567e-5) < 1e-10
     line, = bridge.to_lines("node1", "model", msgs[0])
     assert line.startswith("model,node=node1 rms=") and line.endswith(str(msgs[0]["t"]))
-    assert msgs[3]["kurtosis"] is None                                # NaN became null
+    assert msgs[1]["kurtosis"] is None                                # NaN became null
+    assert "seq" not in line
     print("node: oldest results dropped first, messages match the simulator and the bridge")
     print("ok")

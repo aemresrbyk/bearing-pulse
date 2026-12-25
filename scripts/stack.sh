@@ -10,9 +10,14 @@ mkdir -p "$L"/{influx,grafana,logs,pids}
 start() {
   /opt/homebrew/sbin/mosquitto -c services/mosquitto.conf >"$L/logs/mosquitto.log" 2>&1 &
   echo $! >"$L/pids/mosquitto"
-  # without-auth only on localhost for development; Phase 5 adds auth
+  # Admin token for the database: made once, readable only by this user, handed to the bridge and Grafana
+  [ -f "$L/influx-token.json" ] || (umask 077; influxdb3 create token --admin --offline --name bearing-pulse \
+    --output-file "$L/influx-token.json" >/dev/null)
+  chmod 600 "$L/influx-token.json"
+  INFLUX_TOKEN=$(.venv/bin/python -c "import json; print(json.load(open('$L/influx-token.json'))['token'])")
+  export INFLUX_TOKEN
   influxdb3 serve --node-id local --object-store file --data-dir "$L/influx" \
-    --http-bind 127.0.0.1:8181 --without-auth >"$L/logs/influx.log" 2>&1 &
+    --http-bind 127.0.0.1:8181 --admin-token-file "$L/influx-token.json" --disable-authz health >"$L/logs/influx.log" 2>&1 &
   echo $! >"$L/pids/influx"
   GF=/opt/homebrew/opt/grafana/share/grafana
   GF_PATHS_PROVISIONING=$ROOT/grafana/provisioning GF_PATHS_DATA=$L/grafana GF_PATHS_LOGS=$L/logs \

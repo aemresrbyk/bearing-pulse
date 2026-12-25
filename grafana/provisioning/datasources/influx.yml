@@ -7,4 +7,7 @@ datasources:
     jsonData:
       dbName: bearingpulse
       httpMode: GET
+      httpHeaderName1: Authorization
+    secureJsonData:
+      httpHeaderValue1: Bearer ${INFLUX_TOKEN}      # set by scripts/stack.sh
     isDefault: true

@@ -285,7 +285,7 @@
   {
    "type": "stat",
    "title": "Node health",
-   "description": "Sent by the node every 10 s. Results lost, windows dropped and sensor restarts count from boot and should stay 0.",
+   "description": "Sent by the node every 10 s. \"Not confirmed\" is what the database has not acknowledged yet, a handful is normal. The counters on the right count from boot and should stay 0.",
    "gridPos": {
     "x": 0,
     "y": 22,
@@ -301,7 +301,7 @@
      "refId": "A",
      "rawQuery": true,
      "resultFormat": "table",
-     "query": "SELECT last(\"uptime_s\") AS \"uptime\", last(\"backlog\") AS \"waiting to be sent\", last(\"results_lost\") AS \"results lost\", last(\"windows_dropped\") AS \"windows dropped\", last(\"sensor_restarts\") AS \"sensor restarts\" FROM \"status\" WHERE $timeFilter"
+     "query": "SELECT last(\"uptime_s\") AS \"uptime\", last(\"backlog\") AS \"not confirmed\", last(\"results_lost\") AS \"results lost\", last(\"windows_dropped\") AS \"windows dropped\", last(\"fifo_overflows\") AS \"sensor gaps\", last(\"sensor_restarts\") AS \"sensor restarts\" FROM \"status\" WHERE $timeFilter"
     }
    ],
    "options": {
@@ -353,6 +353,91 @@
           }
          ]
         }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "not confirmed"
+      },
+      "properties": [
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "green",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 30
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Last 30 days: RMS per hour, share of windows called a fault",
+   "description": "A slow rise of the RMS at the same speed and load is the earliest sign this sensor can give.",
+   "gridPos": {
+    "x": 0,
+    "y": 26,
+    "w": 24,
+    "h": 8
+   },
+   "timeFrom": "30d",
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "alias": "$col",
+     "query": "SELECT mean(\"rms\") AS \"rms\", mean(\"fault\") AS \"fault share\" FROM \"model\" WHERE $timeFilter GROUP BY time(1h) fill(none)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "accG",
+     "custom": {
+      "lineWidth": 1,
+      "showPoints": "always",
+      "pointSize": 4
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "fault share"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percentunit"
+       },
+       {
+        "id": "min",
+        "value": 0
+       },
+       {
+        "id": "max",
+        "value": 1
+       },
+       {
+        "id": "custom.axisPlacement",
+        "value": "right"
        }
       ]
      }
