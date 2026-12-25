@@ -1,4 +1,4 @@
-# Architecture: what this is, why it exists, how it fits together
+# Architecture
 
 Short version of the whole project. For a walk through the code, line by line where it matters, read
 [HOW-IT-WORKS.md](HOW-IT-WORKS.md). For what is left to do, [ROADMAP.md](ROADMAP.md).
@@ -26,31 +26,10 @@ Three constraints shaped the design:
 
 ## The system
 
-```mermaid
-flowchart LR
-    subgraph train["Training · laptop"]
-        CW["CWRU recordings"] --> T1["train_edge.py"]
-        OWN["Own recordings"] --> T2["train_own.py"]
-    end
-    subgraph node["Sensor node · ESP32"]
-        S["ADXL345"] -->|SPI| F["Features"] --> M["Random Forest"]
-    end
-    T1 -->|"model.c"| M
-    T2 -->|"model.c"| M
-    M -->|"MQTT · TLS + password"| B[("Mosquitto")]
-    SIM["Simulator"] -.->|"same messages"| B
-    B --> BR["Bridge"] --> DB[("InfluxDB 3")] --> G["Grafana<br/>dashboard + alert"]
-    B -->|"raw samples"| REC["record.py"] --> OWN
-```
+![System overview](../images/system.svg)
 
-```mermaid
-flowchart LR
-    X["One recording<br/>.mat .csv .npy .npz"] --> E["Envelope spectrum"]
-    GEO["Bearing geometry<br/>+ shaft speed"] --> P["Predicted fault<br/>frequencies"]
-    E --> C{"Peak where<br/>predicted?"}
-    P --> C
-    C --> R["HTML report<br/>with the reason"]
-```
+The diagnosis tool stands apart. It takes a recording, the shaft speed and the bearing geometry, computes where a damaged
+bearing should show a peak, and reports whether there is one.
 
 | Part | Job | Where |
 |---|---|---|
@@ -62,7 +41,8 @@ flowchart LR
 | InfluxDB, Grafana | Store, show, alert. Configured from files in the repo | `grafana/` |
 | Recording and retraining | Labelled data from the real node, new model from it | `src/record.py`, `src/train_own.py` |
 | Diagnosis | Explainable check of one recording | `src/diagnose.py` |
-| Benchmark | Physics rule vs Random Forest vs CNN on the same splits | `src/benchmark.py` |
+| Benchmark | Physics rule, Random Forest and CNN on the same splits | `src/benchmark.py` |
+| Validation | The physics rule on two other machines | `src/validate.py` |
 
 ## What happens to one measurement
 
@@ -71,9 +51,10 @@ flowchart LR
 3. The mean is removed, because it is gravity and not vibration.
 4. C code turns the window into 12 numbers: RMS, peak, crest factor, kurtosis and the energy share of 8 bands.
 5. Ten small decision trees vote. The result is a label and a confidence.
-6. The result goes out as one JSON message, encrypted. If the network is down it waits in a 512-entry buffer.
+6. The result goes out as one JSON message, encrypted. If the network is down it waits in a buffer
+   for up to 5.5 minutes.
 7. The bridge stores it, Grafana shows it. If more than half of the last minute says "fault" and that lasts 30 s,
-   the alert fires.
+   the alert fires. A second alert fires when a node stops reporting.
 
 ## Decisions and their price
 
@@ -86,16 +67,20 @@ flowchart LR
 | Simulator with the same message format | Everything after the node could be built and tested before the hardware arrived | It can't show wiring, noise or timing problems |
 | Class list generated with the model | A model with other classes needs no firmware edit | None noticed so far |
 | Broker port 8883 with TLS and password, 1883 only on localhost | Nobody else on the network can read or fake data | Certificates must be renewed if the laptop's address changes |
-| Physics rule for diagnosis | Needs no training data and can give its reason | Blind to ball faults on CWRU |
+| Physics rule for diagnosis | Needs no training data and can give its reason | Blind to ball faults, sensitive to a wrong shaft speed |
+| Network in its own task on the ESP32 | A broker that is switched off can't stop the measuring | Shared data needs a lock |
 | Report refuses to name a part when evidence is weak | A wrong part costs a technician more than "not sure" | Fewer definite answers |
 
 ## What was learned
 
 - **100 % meant little.** Under a new motor load all trained models score 100 %, but the same damaged bearings are in
   the training data. On a defect size they had never seen, the best method averaged 81.5 %.
+- **One dataset is not enough.** The physics rule got 77 of 78 blocks right on a second machine and missed most of the damage
+  on a third.
 - **Features mattered more than model size.** Three envelope features tied to bearing geometry beat both a forest
   with 17 features and a CNN on that test.
-- **Physics and learning fail in different places,** so using both to check each other is the next idea to test.
+- **Physics and learning fail in different places,** so I let them check each other. On CWRU no wrong answer was left, and many
+  became "not sure".
 
 Numbers and caveats: [07-offline-diagnosis.md](07-offline-diagnosis.md#benchmark), [README](../README.md#limitations).
 

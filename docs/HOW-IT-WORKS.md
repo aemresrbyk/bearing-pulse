@@ -2,19 +2,13 @@
 
 This document explains the project without assuming you can read the code: **what was built, why it
 was built that way, and which file it lives in**. Read it in order; each section builds on the one
-before. Interview-style questions and answers are at the end.
+before. Common questions are answered at the end.
 
 ---
 
 ## 0. The big picture
 
-```mermaid
-flowchart LR
-    A["Bearing<br/>vibrates"] --> S["ADXL345<br/>accelerometer<br/>3200 samples/s"]
-    S -->|SPI| E["ESP32<br/>features + model:<br/>normal / inner / ball / outer"]
-    E -->|"MQTT<br/>(TLS)"| B[("Mosquitto<br/>post office")]
-    B --> BR["Bridge<br/>translator"] --> DB[("InfluxDB<br/>time-series database")] --> G["Grafana<br/>charts + alert"]
-```
+![System overview](../images/system.svg)
 
 - **Bearing:** the ball bearing that carries a rotating shaft. When it fails the machine stops, so
   catching it early saves money. Wind turbines and other industrial machines are monitored the same way, at a larger scale.
@@ -32,8 +26,8 @@ Phases:
 | 2 | Sensor → MQTT → database → Grafana | Software done (with the simulator), hardware pending |
 | 3 | Features computed on the device | C code done and tested, own dataset needs hardware |
 | 4 | Model on the device + alert | C model and Grafana alert done, running it on the device needs hardware |
-| 5 | Field-ready: security, connection loss, OTA, sleep | TLS + password done, the rest needs hardware |
-| 6 | Custom board: PCB designed in KiCad, built on perfboard (not ordered) | Not started |
+| 5 | Field-ready: security, connection loss, OTA, recovery | Written, testing it needs hardware |
+| 6 | Custom board: PCB designed in KiCad, built on perfboard (not ordered) | Designed, not built |
 
 ---
 
@@ -52,7 +46,7 @@ In `bearing.py`:
 - `FILES = {97: ("normal", 0), ...}`: which file number is which condition and load. A dictionary:
   the key is the file number, the value is (condition, load).
 - `load(num)`: opens one `.mat` file and returns the vibration signal and shaft speed (rpm). It fixes
-  two **data traps**, both good stories for an interview:
+  two **data traps**:
   1. **Normal recordings are 48 kHz, fault recordings are 12 kHz.** Normal files contain 4× more samples
      per second. Left unfixed, the model would recognise "normal" by its sample rate, not its vibration:
      a cheat. `signal.resample_poly(x, 1, 4)` brings normal files down to 12 kHz. How was it found?
@@ -127,8 +121,8 @@ would score high by memorising. That is called **data leakage**.
 **The story:** everything looked like 100 %. Tested on a bigger defect, it dropped to 59 %. Why? The
 model had memorised the *shape* of the spectrum, and that shape changes with defect size. The envelope
 features depend on **physics** (geometry + shaft speed), not on defect size. Using only them gave
-97.7 %. The feature set was chosen with a separate validation, not by looking at the test score
-(that would be cheating again).
+97.7 %. One caveat: the features were picked by cross-validation over all three defect sizes, and 0.021"
+was one of them, so that score is not an independent proof. The test on other machines (section 4) is.
 
 **Limitations (README → Limitations):** 0.014" defects stay at ~37 % with every method, because the fault
 signature isn't in those recordings. No model can learn what isn't there. Also, the **confidence score**
@@ -142,7 +136,7 @@ signature isn't in those recordings. No model can learn what isn't there. Also, 
 
 The ADXL345 takes **at most 3200** samples per second. The highest frequency a signal can show is half
 the sample rate (Nyquist): **1600 Hz**. Phase 1's key 2-5 kHz band is **invisible**, so the envelope
-features can't be used. Knowing and saying this is a plus in an interview.
+features can't be used.
 
 The solution: cheap features. File: `src/edge.py`.
 
@@ -154,7 +148,8 @@ The solution: cheap features. File: `src/edge.py`.
   1. `resample_poly(x, 4, 15)`: 12000 × 4 / 15 = 3200 Hz. Filters first, then decimates (decimating
      without a filter turns high frequencies into fake low ones: *aliasing*).
   2. `np.clip(x, -16, 16)`: the sensor can't measure beyond ±16 g.
-  3. `round(x / 0.0039) * 0.0039`: the sensor measures in 3.9 mg steps.
+  3. `round(x / 0.0078) * 0.0078`: at 3200 Hz the sensor measures in 7.8 mg steps. The register counts in
+     3.9 mg, but the datasheet says the lowest bit is always 0 at this speed.
 - `features(w)`: 12 features: `rms, peak, crest, kurtosis` + `band0..band7`.
   - `kurt = m4 / m2**2 - 3`: the definition of kurtosis (fourth moment / variance squared). The `-3`
     makes Gaussian noise 0 ("excess kurtosis").
@@ -183,7 +178,7 @@ The ESP32 can't run Python; it runs C/C++. `firmware/lib/bearing_edge/`:
 
 ### 2.3 Training the model and exporting it to C: `src/train_edge.py`
 
-- `N_TREES, MAX_DEPTH = 10, 6`: a small forest. 10 trees, each at most 6 questions deep → ~14.5 kB of
+- `N_TREES, MAX_DEPTH = 10, 6`: a small forest. 10 trees, each at most 6 questions deep → ~16 kB of
   C source. Fits easily on the ESP32.
 - `dataset(loads)`: passes the CWRU recordings through `adxl345()`, cuts them into windows, extracts features.
 - **Honest accuracy (leave-one-load-out):** leave one load out entirely, train on the other three, test
@@ -191,19 +186,19 @@ The ESP32 can't run Python; it runs C/C++. `firmware/lib/bearing_edge/`:
 
   | Load left out | Accuracy |
   |---|---|
-  | 0 HP | 75.9 % |
+  | 0 HP | 75.0 % |
   | 1 HP | 75.8 % |
   | 2 HP | 100 % |
   | 3 HP | 81.6 % |
-  | **Mean** | **83.3 %** |
+  | **Mean** | **83.1 %** |
 
   Lower than Phase 1's 100 % because the fault signature is weak at 3200 Hz. Expected and explainable.
 - `tree_to_c()`: turns each sklearn tree into nested `if (feat[9] <= -1.03) { ... } else { ... }` code.
   At a leaf it adds the class distribution of the training samples that ended there to `prob[]`.
 - `export()`: writes the 10 trees + `be_predict` into `model.c`. `be_predict` calls every tree, divides
   the probabilities by 10 (the mean) and returns the most likely class.
-- Why our own exporter instead of a tool like `micromlgen`? 40 lines, no dependency, and we know and can
-  test exactly what it generates.
+- The exporter is 40 lines of our own instead of a tool like `micromlgen`: no dependency, and every line of
+  its output can be tested.
 
 ### 2.4 Are the three copies the same? `tests/test_edge.py`
 
@@ -212,7 +207,7 @@ on the laptop (for testing; `edge.lib()` compiles it with `cc` and calls it from
 Tests:
 
 1. `test_features`: do Python and C give the same features for every class and load? Largest
-   difference 0.00002 (kurtosis, from float rounding).
+   difference 0.000005 (kurtosis, from float rounding).
 2. `test_model`: does the C model give the same probabilities as sklearn? Difference < 0.0000001,
    labels 100 % identical.
 3. `test_end_to_end`: raw signal → C features → C model, the exact path the ESP32 runs. 100 % "outer"
@@ -225,13 +220,14 @@ Run: `python tests/test_edge.py` → prints `ok` at the end.
 **MQTT** = lightweight messaging for devices. A device publishes to a "topic"; anyone interested
 subscribes to it. **Mosquitto** is the program that runs this post office (the broker).
 
-Topic layout: `bearingpulse/<node>/<kind>`, e.g. `bearingpulse/node1/model`. Three kinds of message:
+Topic layout: `bearingpulse/<node>/<kind>`, e.g. `bearingpulse/node1/model`. Four kinds of message:
 
 | Kind | Content | When |
 |---|---|---|
 | `raw` | Raw samples (packets of 256) | Phase 2: send everything |
 | `features` | 12 features | Phase 3: the device summarises, far less data |
 | `model` | 12 features + `label` + `confidence` | Phase 4: the device decides |
+| `status` | Uptime, waiting and lost results, sensor restarts | Every 10 s: is the node itself well? |
 
 **`sim/node_sim.py`**: the fake node. Passes a CWRU recording through `adxl345()` and sends it to MQTT
 in real time (paced with `time.sleep`). `--cycle` goes normal → inner → ball → outer. It adds `truth`
@@ -248,7 +244,8 @@ next to "what it really was".
   messages collect in the `pending` list and `flush_forever()` writes them all at once every second.
 - `lock`: MQTT runs in one thread, writing in another; they must not touch the same list at the same time.
 - Error handling: a malformed message doesn't kill the bridge (it's skipped); if the database is down
-  the batch is put back and retried. No data is lost.
+  the batch is put back and retried. If the database refuses the content, the batch is dropped and logged,
+  because retrying it would block everything after it.
 - Subscribing inside `on_connect`: if the connection drops, the subscription is renewed automatically
   on reconnect.
 
@@ -303,7 +300,8 @@ password from `.env`). Tested: right password → data arrived; wrong password a
 - `for: 30s`: the condition must hold for 30 seconds.
 - Averaging + waiting means **one wrong prediction doesn't fire the alert**. In the field, false alarms
   teach people to ignore alarms.
-- `noDataState: OK`: no data at all doesn't count as a "fault"; a node going offline is a different problem.
+- `noDataState: OK`: no data at all doesn't count as a "fault". A second rule, **Node silent**, covers that: it
+  fires when a node that reported in the last hour sends no status for a minute.
 
 Tested: inner race data → alert fired; normal data → it cleared.
 
@@ -312,20 +310,25 @@ Tested: inner race data → alert fired; normal data → it cleared.
 Written and compiled; the first real run waits for the board. Details: [firmware/README.md](../firmware/README.md).
 
 - **Reading the sensor:** SPI at 5 MHz, mode 3 (both from the datasheet). The ADXL345 is set to 3200 Hz,
-  ±16 g, full resolution (3.9 mg per bit) and **stream FIFO** mode: it keeps the newest 32 samples itself.
+  ±16 g, full resolution and **stream FIFO** mode: it keeps the newest 32 samples itself.
   When 16 are waiting it raises **INT1**, and the ESP32 reads them all.
 - **Why a separate task for that:** 32 samples at 3200 Hz is only 10 ms. Sending over TLS can take longer,
   and then samples would be lost. So reading runs in its own FreeRTOS task with the highest priority;
-  the network work happens in `loop()` and can be slow without harm.
+  the network has its own task too and can be slow without harm. `loop()` only does the analysis.
 - **Two buffers:** while `loop()` works on one 1024-sample window, the sampler fills the other. If
   `loop()` ever falls behind, a whole window is dropped and counted (never a half-overwritten one).
 - **Gravity:** the ADXL345 measures gravity, CWRU's sensor did not. The window mean is subtracted before
   `be_features`, otherwise RMS would mostly measure gravity.
-- **Time:** the ESP32 asks an NTP server for the real time at start-up. Needed for the timestamps and to
-  check the broker certificate's validity dates.
-- **Connection loss (15):** every result goes into a ring buffer of 512 (≈ 2.7 minutes) with the time it
+- **Time:** results carry the time since boot, and get their real timestamp when they are sent. So the node can
+  measure before it has Wi-Fi. The real time comes from an NTP server; it is also needed to check the broker
+  certificate's dates.
+- **Connection loss (15):** every result goes into a ring buffer of 1024 (≈ 5.5 minutes) with the time it
   was measured; when MQTT is back they are sent oldest first. Full buffer → the oldest are dropped and counted.
 - **OTA (16):** new firmware over Wi-Fi with a password (`pio run -e ota -t upload`).
+- **Self-recovery:** a watchdog restarts the node when a task hangs for a minute. A sensor that stops answering is
+  configured again.
+- **Testable parts:** the buffer and the message format are in `lib/node_core`, which `tests/test_node.py` compiles
+  on the laptop.
 - **Secrets:** `scripts/make_secrets.sh` writes `firmware/src/secrets.h` (Wi-Fi, MQTT password, CA
   certificate) from `.env`; the file is git-ignored.
 
@@ -345,7 +348,9 @@ Written and compiled; the first real run waits for the board. Details: [firmware
   single windows: neighbouring windows are nearly the same. Simulated data is refused for export.
 - **`src/diagnose.py`** checks one recording without any training. Geometry says where a damaged bearing should show a
   peak; the script looks there and compares it with the noise around it. Weak evidence → it says the part is unclear.
-- **`src/benchmark.py`** runs the physics rule, two forests and a CNN on the same splits.
+- **`src/benchmark.py`** runs the physics rule, two forests and a CNN on the same splits, and shows what happens when rule and
+  forest have to agree.
+- **`src/validate.py`** runs the physics rule on two other machines without changing it: very good on one, poor on the other.
 
 Results: [07-offline-diagnosis.md](07-offline-diagnosis.md).
 
@@ -359,6 +364,7 @@ source .venv/bin/activate
 python src/bearing.py                                   # Phase 1 self-check → ok
 python tests/test_edge.py                               # C == Python tests → ok
 python tests/test_own.py                                # recording, retraining, diagnosis → ok
+python tests/test_node.py                               # node messages, bridge → ok
 scripts/stack.sh start                                  # start the stack
 python sim/node_sim.py --mode model --cycle --tls       # fake sensor (Ctrl+C to stop)
 ```
@@ -370,7 +376,7 @@ errors for the first minute.
 
 ---
 
-## 6. Questions you may be asked
+## 6. Common questions
 
 **"Why did a bigger model not win?"**
 On a defect size it had never seen, the CNN scored the same as the forest with 17 features (66.7 %). Three envelope
@@ -388,12 +394,12 @@ defects are artificial and from one rig; that's not field accuracy.
 
 **"How did you prevent data leakage?"**
 Windows were split by time, not randomly (start of each recording for training, end for testing). The
-feature set was chosen with separate cross-validation, not by looking at the test score.
+feature choice was less clean: the cross-validation behind it included the 0.021" recordings I later report on.
 
 **"Why no envelope analysis on the ESP32?"**
 The ADXL345 samples at most 3200 Hz, so Nyquist is 1600 Hz; the ringing band is 2-5 kHz. It's physically
 invisible. So I used time-domain statistics + band energies up to 1600 Hz: 83 % accuracy under load
-change. A faster sensor (e.g. an analog MEMS accelerometer + ADC) would do better.
+change (simulated sensor). A faster sensor (e.g. an analog MEMS accelerometer + ADC) would do better.
 
 **"How did you get the model onto the ESP32?"**
 I trained a small Random Forest (10 trees, depth 6) and wrote a script that turns every tree into

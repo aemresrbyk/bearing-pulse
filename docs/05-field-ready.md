@@ -1,6 +1,6 @@
 # Phase 5: Field-ready
 
-**Status:** 🟨 TLS + password done · buffering and OTA written in the firmware, tests need hardware · deep sleep not planned yet
+TLS and passwords work. Buffering, updates and self-recovery are written and compile, but need the board to be tested.
 
 ## Goal
 
@@ -9,7 +9,7 @@ security.
 
 ## Steps
 
-### 17. Security ✅
+### 17. Security
 
 Without protection, anyone on the network could read the data or publish a fake "all normal".
 
@@ -26,35 +26,44 @@ Without protection, anyone on the network could read the data or publish a fake 
 Tested with the simulator in `--tls` mode (connects exactly like the ESP32 will): right password → data
 arrives; wrong or missing password → `not authorised`.
 
-### 15. Survive connection loss ✅ written · ⏳ test on hardware
+### 15. Survive connection loss
 
-In [`firmware/src/main.cpp`](../firmware/src/main.cpp): every result is stored with the time it was measured in a 512-entry ring buffer (≈ 2.7 min), and sent oldest-first once MQTT is back. When the buffer is full the oldest results are dropped and counted, so the loss is visible in the serial log.
+Every result is stored with the time it was measured and sent oldest first when the broker is back. The buffer holds 1024
+results, about 5.5 minutes. When it is full the oldest are dropped and counted, and the count is in the status message.
 
+The network runs in its own task. In the first version it shared a loop with the analysis, and an attempt to reach a broker
+that is switched off can block for seconds, so the node would have lost measurements during exactly the outage the buffer
+was meant for.
 
-Buffer results in memory (or flash) while Wi-Fi/MQTT is down; send them when the link returns. Test by
-switching the router off for 5 minutes.
+The node also starts measuring before it has Wi-Fi or knows the time. Results carry the time since boot and get their real
+timestamp when they are sent.
 
-### 16. OTA updates and deep sleep: OTA ✅ written · deep sleep not planned yet
+### Recover without a visit
 
-OTA via ArduinoOTA, password-protected: `pio run -e ota -t upload`. Deep sleep only pays off on a battery node that measures a few windows and sleeps; this node runs continuously from USB. Measure the current first, then decide.
+- **Watchdog:** a task that hangs for 60 s restarts the node.
+- **Sensor:** if no samples arrive for a second, the node configures the sensor again and counts it.
+- **Status message** every 10 s, with an alert when it stops ([Phase 4](04-tinyml-on-esp32.md)).
 
+### 16. Updates over Wi-Fi
 
-- Update firmware over Wi-Fi without a USB cable
-- Deep sleep between measurements; measure current draw and estimate battery life
+ArduinoOTA with a password: `pio run -e ota -t upload`.
+
+Deep sleep only pays off on a battery node that measures a few windows and sleeps. This one runs from USB, so I will measure
+the current first.
 
 ## Results
 
 | | |
 |---|---|
-| Broker rejects wrong / missing password | ✅ |
-| Data lost during a 5-minute outage | ⏳ |
-| Current draw (active / sleep) | ⏳ |
-| Estimated battery life | ⏳ |
+| Broker rejects wrong / missing password | yes |
+| Data lost during a 5-minute outage | not measured |
+| Current draw (active / sleep) | not measured |
+| Estimated battery life | not measured |
 
 ## What went wrong
 
-_Filled in after the hardware run._
+See step 15: network and analysis in one loop. Found by reading the code, not by a test.
 
 ## Next
 
-→ [Phase 6: Custom board](06-custom-pcb.md)
+[Phase 6: Custom board](06-custom-pcb.md)

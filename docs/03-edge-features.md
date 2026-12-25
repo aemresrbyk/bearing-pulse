@@ -1,6 +1,6 @@
 # Phase 3: Edge features
 
-**Status:** 🟨 Features in C done and tested against NumPy · own dataset waits for hardware
+The C code is written and tested against NumPy. My own recordings need the hardware.
 
 ## Goal
 
@@ -15,7 +15,7 @@ broadband ones that survive the low sample rate.
 
 ## Steps
 
-### 10. Features on the ESP32 ✅
+### 10. Features on the ESP32
 
 Window: 1024 samples = 0.32 s ≈ 9.6 shaft revolutions; a power of two for the FFT; 4 kB of floats.
 
@@ -30,21 +30,23 @@ Window: 1024 samples = 0.32 s ≈ 9.6 shaft revolutions; a power of two for the 
 - C99 for the ESP32: [`firmware/lib/bearing_edge/features.c`](../firmware/lib/bearing_edge/features.c),
   with its own radix-2 FFT (no library, so the same file compiles on the ESP32 and the laptop).
   Working buffers are `static` (8 kB) so they don't overflow the small ESP32 task stack; sums use `double`.
+  Sine, cosine and window values are computed once and kept in tables (8 kB). The ESP32 has no hardware for
+  `double`, and the first version called `sin()` and `cos()` 5120 times per window.
 - Test: [`tests/test_edge.py`](../tests/test_edge.py) compiles the C on the laptop, calls it through
   `ctypes` and compares it with NumPy on every class and load.
 
-### 11. Build my own labelled dataset ✅ scripts · ⏳ hardware
+### 11. Build my own labelled dataset
 
 - **Normal:** fan running as-is
 - **Fault (imbalance):** tape or a small weight on one blade
-- Different supply voltages (fan speeds) via the LM2596
+- Three supply voltages, for example 6, 8 and 10 V. The LM2596 can't reach 12 V from a 12 V adapter
 
 Recordings go under `data/own/`, one file per run, written by [`src/record.py`](../src/record.py):
 
 ```bash
 cd firmware && pio run -e record -t upload && cd ..      # firmware that also sends raw samples
-python src/record.py --label normal    --speed 12 --seconds 120
-python src/record.py --label imbalance --speed 12 --seconds 120
+python src/record.py --label normal    --speed 10 --seconds 120
+python src/record.py --label imbalance --speed 10 --seconds 120
 ```
 
 How to record so that the result means something:
@@ -67,14 +69,14 @@ python src/record.py --label imbalance --speed 9 --seconds 30 --out /tmp/own
 
 | | |
 |---|---|
-| C vs NumPy, max relative error | **2 × 10⁻⁵** (kurtosis, float rounding); every other feature smaller |
+| C vs NumPy, max relative error | **5 × 10⁻⁶** (kurtosis, float rounding) |
 | MQTT payload, raw vs features (JSON, one axis) | 27.4 kB/s vs 1.25 kB/s: **22× less** |
-| Own dataset | ⏳ hardware |
+| Own dataset | not recorded yet |
 
 ## What went wrong
 
-_Filled in after the hardware run._
+Nothing to report before the hardware run.
 
 ## Next
 
-→ [Phase 4: TinyML on ESP32](04-tinyml-on-esp32.md)
+[Phase 4: TinyML on ESP32](04-tinyml-on-esp32.md)
