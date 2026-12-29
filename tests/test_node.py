@@ -106,6 +106,48 @@ def test_bridge():
     print("bridge: retries when the database is down, drops what it refuses")
 
 
+def test_one_bad_line():
+    """The database refuses a whole batch because of one line. Only that line may be lost."""
+    stored, real = [], bridge.write
+
+    def write(lines):
+        if "bad" in lines:
+            raise urllib.error.HTTPError("", 400, "", {}, io.BytesIO(b"parse error"))
+        stored.extend(lines)
+
+    try:
+        bridge.write, bridge.pending = write, [f"l{i}" for i in range(500)] + ["bad"] + [f"m{i}" for i in range(500)]
+        bridge.flush()
+        assert len(stored) == 1000 and not bridge.pending, len(stored)
+
+        # a wrong token is not the data's fault, although InfluxDB answers 400 to it
+        bridge.write = lambda lines: (_ for _ in ()).throw(
+            urllib.error.HTTPError("", 400, "", {}, io.BytesIO(b'{"error": "Authorization header was malformed"}')))
+        bridge.pending = ["a"]
+        bridge.flush()
+        assert bridge.pending == ["a"]
+
+        calls = []
+
+        def write_then_down(lines):                  # the database disappears while the bad line is being looked for
+            calls.append(1)
+            if len(calls) > 3:
+                raise ConnectionRefusedError()
+            write(lines)
+
+        stored.clear()
+        bridge.write, bridge.pending = write_then_down, ["a", "b", "bad", "c"]
+        bridge.flush()
+        assert "bad" in bridge.pending or "c" in bridge.pending
+        assert {"a", "b", "c"} <= {*stored, *bridge.pending}
+    finally:
+        bridge.write, bridge.pending = real, []
+    # names come from the network and end up in the line format
+    line, = bridge.to_lines("no de,1", "model", {"t": 1, "label": 'a"b\\', "truth": "x y"})
+    assert line == 'model,node=no\\ de\\,1,truth=x\\ y label="a\\"b\\\\",fault=1.0 1', line
+    print("bridge: one refused line costs one line")
+
+
 def test_confirm():
     """The bridge confirms only what is stored and only up to the first gap."""
     r = bridge.Received()
@@ -143,6 +185,7 @@ def test_check_link():
 
 if __name__ == "__main__":
     test_bridge()
+    test_one_bad_line()
     test_check_link()
     test_confirm()
     msgs = [json.loads(line) for line in run()]                       # every line is valid JSON

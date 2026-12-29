@@ -30,11 +30,21 @@ MAX_PENDING = 2_000_000   # lines kept while the database is down: about 10 min 
 pending, lock = [], threading.Lock()
 
 
+def name(s):
+    """Tag, field or measurement name for line protocol. It may come from the network, so nothing in it may end the name."""
+    s = " ".join(str(s).split("\n")).replace("\\", "/")
+    return "".join("\\" + c if c in ", =" else c for c in s) or "none"
+
+
+def text(s):
+    return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def to_lines(node, kind, msg):
     """Convert one MQTT message into InfluxDB line protocol."""
-    tags = f"node={node}"
+    tags = f"node={name(node)}"
     if "truth" in msg:
-        tags += f",truth={msg['truth']}"
+        tags += f",truth={name(msg['truth'])}"
     if kind == "raw":
         dt = int(1e9 / msg["fs"])
         return [f"raw,{tags} x={v} {msg['t0'] + i * dt}" for i, v in enumerate(msg["x"])]
@@ -44,10 +54,10 @@ def to_lines(node, kind, msg):
             continue
         if not isinstance(v, str) and not math.isfinite(v):
             raise ValueError(f"{k} is {v}")
-        fields.append(f'{k}="{v}"' if isinstance(v, str) else f"{k}={float(v)}")
+        fields.append(f"{name(k)}={text(v) if isinstance(v, str) else float(v)}")
     if kind == "model":   # numeric copy of the label: Grafana alerts need a number, not a string
         fields.append(f"fault={float(msg['label'] != 'normal')}")
-    return [f"{kind},{tags} {','.join(fields)} {msg['t']}"]
+    return [f"{name(kind)},{tags} {','.join(fields)} {msg['t']}"]
 
 
 class Received:
@@ -70,8 +80,26 @@ publish = None            # set by make_client()
 
 def write(lines):
     req = urllib.request.Request(WRITE_URL, data="\n".join(lines).encode(), method="POST",
-                                 headers={"Authorization": f"Bearer {TOKEN}"})
+                                 headers={"Authorization": f"Bearer {TOKEN}"} if TOKEN else {})
     urllib.request.urlopen(req, timeout=5).read()
+
+
+def store(lines):
+    """Write the lines, without those the database refuses for their content."""
+    try:
+        write(lines)
+    except urllib.error.HTTPError as e:
+        if e.code not in (400, 413, 422):   # not the content's fault, e.g. 401 or 503
+            raise
+        reason = e.read()[:300].decode(errors="replace")
+        if "authorization" in reason.lower():       # InfluxDB answers 400, not 401, to a malformed token
+            raise RuntimeError(reason) from None
+        # InfluxDB 3 stores the good lines of such a batch itself. A lone line sent again would block everything after it
+        if "partial write" in reason or len(lines) == 1:
+            print(f"the database refused: {e.code} {reason}", flush=True)
+            return
+        store(lines[: len(lines) // 2])
+        store(lines[len(lines) // 2:])
 
 
 def on_message(client, userdata, m):
@@ -102,13 +130,8 @@ def flush():
     if not batch:
         return
     try:
-        write(batch)
-    except urllib.error.HTTPError as e:
-        if e.code in (400, 413, 422):   # the database refuses the content. Sending it again would block everything after it
-            print(f"dropped {len(batch)} lines the database refused: {e.code} {e.read()[:200]}", flush=True)
-        else:
-            return keep(batch, e)
-    except Exception as e:      # not reachable
+        store(batch)
+    except Exception as e:      # not reachable. Lines already stored are sent twice: same timestamp, so no duplicates
         return keep(batch, e)
     for node, (boot, seq) in answers.items():
         if publish:
