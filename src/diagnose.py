@@ -90,6 +90,14 @@ def find_speed(x, fs, rpm, span=0.04, harmonics=6):
     return 60 * f[score.argmax()] if score.max() > SPEED_LIMIT else None
 
 
+def speed_warning(x, fs, rpm):
+    """A wrong shaft speed is the easiest way to a wrong answer, so compare it with the signal where that is possible."""
+    found = find_speed(x, fs, rpm)
+    if found and abs(found / rpm - 1) > 0.01:
+        return (f"The vibration looks like {found:.0f} rpm, not {rpm:g}. Check the speed: "
+                "1 % is enough to look for the damage in the wrong place.")
+
+
 def envelope_power(x, fs, band, seconds=1.0):
     """Power spectrum of the envelope, averaged over 1 s blocks. Returns freqs, power, number of blocks."""
     n = min(int(seconds * fs), len(x))
@@ -274,6 +282,8 @@ def main(argv=None):
         raise SystemExit(f"error: {e}")
     if a.find_speed:
         print(f"shaft speed read from the signal: {rpm:.0f} rpm")
+    elif warning := speed_warning(x, a.fs, rpm):
+        print(f"WARNING: {warning}")
     print(explain(verdict, ev, len(x) / a.fs))
     for e in ev:
         print(f"  {e.fault:<6} {FAULTS[e.fault]:<6} predicted {e.expected:6.1f} Hz, found {e.found:6.1f} Hz, "

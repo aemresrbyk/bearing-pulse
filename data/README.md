@@ -32,6 +32,19 @@ Notes:
 - 98 and 99 have no RPM field; nominal 1772 / 1750 rpm is used.
 - Shaft speed at 0 HP ≈ 1797 rpm.
 
+## CWRU fan end (check of the diagnosis)
+
+33 recordings of the other bearing of the same rig (SKF 6203: 8 balls, ball 0.2656", pitch 1.122"), signal key `X270_FE_time` …
+Inner race 270-281, ball 282-293, outer race 294-297, 313, 315-318. Healthy: the `FE` signal of files 97-100.
+`279.mat` states 1732 rpm, the vibration says 1774.
+
+```bash
+mkdir -p data/raw/fanend && cd data/raw/fanend
+for n in $(seq 270 297) 313 315 316 317 318; do
+  curl -fLO https://engineering.case.edu/sites/default/files/$n.mat
+done
+```
+
 ## MFPT (check of the diagnosis)
 
 20 recordings: healthy, inner race, outer race. Shaft 25 Hz, 8 balls, ball 0.235", pitch 1.245". License CC BY-NC-SA 4.0.

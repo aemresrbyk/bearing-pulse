@@ -4,7 +4,7 @@
     python src/validate.py --plain        # the rule without whitening, as published in December 2026
 
 The rule (whitening, 2-5 kHz envelope band, 1.5 % tolerance, name a part only from 25x the noise floor) was fixed
-on CWRU drive-end recordings and committed before the fan-end recordings were opened for the first time. MFPT and
+on CWRU drive-end recordings and committed before any fan-end recording was evaluated. MFPT and
 SpectraQuest are weaker evidence for it: how the older rule failed there was known when whitening was chosen. Each recording is cut into 1 s blocks and every block gets one of these answers:
 
     right     named the damaged part, or found no signature on a healthy bearing

@@ -1,5 +1,8 @@
 # Offline diagnosis that shows its reasons
 
+> **Changed on 29 December 2026.** The rule now whitens the signal first and uses a limit of 25x instead of 150x. This page describes the
+> first version and keeps its numbers; `python src/validate.py --plain` still produces them. Current results: [page 8](08-generalisation.md).
+
 ## Goal
 
 A factory or power plant often can't send its data to a cloud, and a technician won't trust "inner race, 0.91"
@@ -137,7 +140,7 @@ Both were tried on CWRU only, to get the ball faults:
 
 - **Choosing the frequency band from the signal.** I ran ten bands from 0.5 to 5.4 kHz. The median ball peak never got above 11x
   the noise floor in any of them, and one healthy recording reached 15x. There is no band to choose.
-- **Cepstrum prewhitening,** which flattens the spectrum before the envelope. It found 5 of 60 ball blocks instead of 2 and
+- **Cepstrum prewhitening** (rejected too early, [see page 8](08-generalisation.md)), which flattens the spectrum before the envelope. It found 5 of 60 ball blocks instead of 2 and
   weakened the inner race peaks so much that more than half fell below 150x.
 
 ## UniFault, not run yet
