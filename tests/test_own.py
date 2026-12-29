@@ -102,6 +102,12 @@ def test_diagnose(tmp):
     t = np.arange(120000) / 12000
     shaft = sum(np.sin(2 * np.pi * h * 1740 / 60 * t + h) for h in (1, 2, 3)) + rng.normal(size=len(t))
     assert abs(diagnose.find_speed(shaft, 12000, 1790) / 1740 - 1) < 1e-3
+    assert "looks like 17" in diagnose.speed_warning(shaft, 12000, 1790) and diagnose.speed_warning(shaft, 12000, 1742) is None
+    # steady tones of a healthy machine, one of them close to a fault frequency, are not bearing damage
+    tones = sum(np.sin(2 * np.pi * f0 * t) for f0 in (3000, 3000 + freqs["outer"], 3000 - freqs["outer"], 60, 120))
+    healthy = tones + rng.normal(size=len(t))
+    assert diagnose.diagnose(healthy, 12000, freqs)[0] is None
+    assert diagnose.diagnose(healthy, 12000, freqs, whitening=False)[0] == "outer"      # what whitening is for
     assert not any(diagnose.find_speed(rng.normal(size=120000), 12000, 1790) for _ in range(100))
     for bad in (np.zeros(12000), np.ones(100), np.full(12000, np.nan)):
         try:

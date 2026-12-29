@@ -14,10 +14,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install numpy scipy scikit-learn matplotlib
+      - run: pip install numpy scipy scikit-learn matplotlib paho-mqtt
 
       - name: Recording, retraining and diagnosis (synthetic signals, no dataset)
         run: python tests/test_own.py
+
+      - name: Result buffer, message format, bridge
+        run: python tests/test_node.py
 
       # CWRU recordings are not in the repo; cache them so the site is hit only once
       - uses: actions/cache@v4

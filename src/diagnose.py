@@ -28,11 +28,22 @@ WHY = {
     "ball": "a damaged ball hits both races once per spin, so it clicks at twice its spin frequency",
 }
 TOLERANCE = 0.015     # balls slip a little, so real peaks sit up to 1-2 % off the formula
-STRONG = 150          # below this many times the noise floor the report does not name the damaged part.
-                      # Set on CWRU, then checked unchanged on two other machines (src/validate.py):
-                      # 547 blocks of 1 s, no wrong part named. The price is more "unclear" answers
+STRONG = 25           # below this many times the noise floor the report does not name the damaged part.
+                      # Set on CWRU drive-end recordings only: right answers were 47x and more, wrong ones 13x at most
+STRONG_PLAIN = 150    # the same limit without whitening, as used until December 2026
 SPEED_LIMIT = 30      # plain noise stays below 10, CWRU recordings reach 36 and more
 P_LIMIT = 1e-4        # a peak this strong appears in plain noise less than once in 10 000 looks
+
+
+def whiten(x):
+    """Cepstrum pre-whitening: every frequency gets the same magnitude, only the phase stays.
+
+    Shaft and gear lines are steady tones and shrink to the level of one noise bin. Bearing clicks slip, so their energy
+    is spread over many bins and their timing, which is in the phase, survives.
+    Borghesani et al. 2013, doi 10.1016/j.ymssp.2012.11.001
+    """
+    X = np.fft.rfft(x - x.mean())
+    return np.fft.irfft(X / np.maximum(np.abs(X), 1e-12 * np.abs(X).max()), len(x))
 
 
 @dataclass
@@ -79,6 +90,14 @@ def find_speed(x, fs, rpm, span=0.04, harmonics=6):
     return 60 * f[score.argmax()] if score.max() > SPEED_LIMIT else None
 
 
+def speed_warning(x, fs, rpm):
+    """A wrong shaft speed is the easiest way to a wrong answer, so compare it with the signal where that is possible."""
+    found = find_speed(x, fs, rpm)
+    if found and abs(found / rpm - 1) > 0.01:
+        return (f"The vibration looks like {found:.0f} rpm, not {rpm:g}. Check the speed: "
+                "1 % is enough to look for the damage in the wrong place.")
+
+
 def envelope_power(x, fs, band, seconds=1.0):
     """Power spectrum of the envelope, averaged over 1 s blocks. Returns freqs, power, number of blocks."""
     n = min(int(seconds * fs), len(x))
@@ -103,14 +122,14 @@ def look(f, P, blocks, f0, shaft):
     return f[k], ratio, -np.expm1(near.sum() * np.log1p(-min(dist.sf(ratio), 1 - 1e-16)))
 
 
-def diagnose(x, fs, freqs, band=None):
+def diagnose(x, fs, freqs, band=None, whitening=True):
     """Returns (verdict, evidence sorted by strength, spectrum). Verdict None = no fault signature found."""
     x = np.asarray(x, dtype=float).ravel()
     if not np.isfinite(x).all() or x.std() == 0:
         raise ValueError("the signal is constant or contains NaN / inf")
     if len(x) < fs:
         raise ValueError(f"need at least 1 s of signal, got {len(x) / fs:.2f} s")
-    f, P, blocks = envelope_power(x, fs, pick_band(fs, band))
+    f, P, blocks = envelope_power(whiten(x) if whitening else x, fs, pick_band(fs, band))
     ev = []
     for fault in FAULTS:
         found, ratio, p = look(f, P, blocks, freqs[fault], freqs["shaft"])
@@ -263,6 +282,8 @@ def main(argv=None):
         raise SystemExit(f"error: {e}")
     if a.find_speed:
         print(f"shaft speed read from the signal: {rpm:.0f} rpm")
+    elif warning := speed_warning(x, a.fs, rpm):
+        print(f"WARNING: {warning}")
     print(explain(verdict, ev, len(x) / a.fs))
     for e in ev:
         print(f"  {e.fault:<6} {FAULTS[e.fault]:<6} predicted {e.expected:6.1f} Hz, found {e.found:6.1f} Hz, "

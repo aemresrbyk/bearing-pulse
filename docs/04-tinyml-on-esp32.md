@@ -16,7 +16,7 @@ to spare. Accuracy is measured **leave-one-load-out**: train on three motor load
 
 | Load held out | 0 HP | 1 HP | 2 HP | 3 HP | Mean |
 |---|---|---|---|---|---|
-| Accuracy | 75.0 % | 75.8 % | 100 % | 81.6 % | **83.1 %** |
+| Accuracy (same bearings, [not a new machine](08-generalisation.md#the-model-on-the-chip)) | 75.0 % | 75.8 % | 100 % | 81.6 % | **83.1 %** |
 
 Lower than Phase 1's 100 % because the fault signature is weak below 1600 Hz. Expected, and the reason the
 device reports its confidence.
